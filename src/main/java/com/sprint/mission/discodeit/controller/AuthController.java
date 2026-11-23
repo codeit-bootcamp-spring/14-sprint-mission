@@ -13,6 +13,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.web.csrf.CsrfToken;
+import org.springframework.web.bind.annotation.GetMapping;
 
 @Slf4j
 @RequiredArgsConstructor
@@ -21,6 +23,17 @@ import lombok.extern.slf4j.Slf4j;
 public class AuthController implements AuthApi {
 
   private final AuthService authService;
+
+  @GetMapping("csrf-token")
+  @Override
+  public ResponseEntity<Void> getCsrfToken(CsrfToken csrfToken) {
+    //GET 요청에서는 토큰이 자동으로 만들어지지 않으므로, 직접 꺼내서 생성되게 함
+    String tokenValue = csrfToken.getToken();
+    log.debug("CSRF 토큰 요청: {}", tokenValue);
+    return ResponseEntity
+            .status(HttpStatus.NON_AUTHORITATIVE_INFORMATION)
+            .build();
+  }
 
   @PostMapping(path = "login")
   public ResponseEntity<UserDto> login(@RequestBody @Valid LoginRequest loginRequest) {
