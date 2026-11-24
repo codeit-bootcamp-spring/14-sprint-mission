@@ -23,7 +23,8 @@ create table users
     username   varchar(50)  not null UNIQUE,
     email      varchar(100) not null UNIQUE,
     password   varchar(60)  not null,
-    profile_id uuid unique  references binary_contents (id) on DELETE set null
+    profile_id uuid unique  references binary_contents (id) on DELETE set null,
+    role       varchar(20)  not null
 );
 
 create table user_statuses

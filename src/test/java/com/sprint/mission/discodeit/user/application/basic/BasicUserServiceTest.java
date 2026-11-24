@@ -7,6 +7,7 @@ import com.sprint.mission.discodeit.common.exception.DuplicateEmailException;
 import com.sprint.mission.discodeit.common.exception.DuplicateUsernameException;
 import com.sprint.mission.discodeit.common.exception.UserNotFoundException;
 import com.sprint.mission.discodeit.user.domain.User;
+import com.sprint.mission.discodeit.user.domain.Role;
 import com.sprint.mission.discodeit.user.dto.UserCreateRequestDto;
 import com.sprint.mission.discodeit.user.dto.UserDto;
 import com.sprint.mission.discodeit.user.dto.UserUpdateRequestDto;
@@ -17,10 +18,12 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.Optional;
@@ -47,9 +50,13 @@ class BasicUserServiceTest {
     private BinaryContentStorage binaryContentStorage;
     @Mock
     private UserMapper userMapper;
+    @Mock
+    private PasswordEncoder passwordEncoder;
 
     @InjectMocks
     private BasicUserService userService;
+
+    private static final String ENCODED_PASSWORD = "encoded-password1234";
 
     private User createUser(UUID id, String username, String email) {
         User user = User.create(username, email, "password1234");
@@ -62,14 +69,15 @@ class BasicUserServiceTest {
     class Create {
 
         @Test
-        @DisplayName("성공 - 프로필 없이 사용자를 생성한다")
+        @DisplayName("성공 - 프로필 없이 사용자를 생성하고, 비밀번호는 해시로 저장한다")
         void createUser_success() {
             // given
             UserCreateRequestDto request = new UserCreateRequestDto("kim", "kim@test.com", "password1234");
-            UserDto expected = new UserDto(UUID.randomUUID(), "kim", "kim@test.com", null, true);
+            UserDto expected = new UserDto(UUID.randomUUID(), "kim", "kim@test.com", null, true, Role.USER);
 
             given(userRepository.findByUserName("kim")).willReturn(Optional.empty());
             given(userRepository.findByEmail("kim@test.com")).willReturn(Optional.empty());
+            given(passwordEncoder.encode("password1234")).willReturn(ENCODED_PASSWORD);
             given(userMapper.toDto(any(User.class))).willReturn(expected);
 
             // when
@@ -77,7 +85,9 @@ class BasicUserServiceTest {
 
             // then
             assertThat(result).isEqualTo(expected);
-            then(userRepository).should().save(any(User.class));
+            ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
+            then(userRepository).should().save(captor.capture());
+            assertThat(captor.getValue().getPassword()).isEqualTo(ENCODED_PASSWORD);
             then(binaryContentStorage).shouldHaveNoInteractions();
         }
 
@@ -91,8 +101,9 @@ class BasicUserServiceTest {
 
             given(userRepository.findByUserName("kim")).willReturn(Optional.empty());
             given(userRepository.findByEmail("kim@test.com")).willReturn(Optional.empty());
+            given(passwordEncoder.encode("password1234")).willReturn(ENCODED_PASSWORD);
             given(userMapper.toDto(any(User.class)))
-                    .willReturn(new UserDto(UUID.randomUUID(), "kim", "kim@test.com", null, true));
+                    .willReturn(new UserDto(UUID.randomUUID(), "kim", "kim@test.com", null, true, Role.USER));
 
             // when
             userService.create(request, profile);
@@ -144,7 +155,7 @@ class BasicUserServiceTest {
             UUID userId = UUID.randomUUID();
             User user = createUser(userId, "kim", "kim@test.com");
             UserUpdateRequestDto request = new UserUpdateRequestDto("newKim", null, null);
-            UserDto expected = new UserDto(userId, "newKim", "kim@test.com", null, true);
+            UserDto expected = new UserDto(userId, "newKim", "kim@test.com", null, true, Role.USER);
 
             given(userRepository.findById(userId)).willReturn(Optional.of(user));
             given(userMapper.toDto(user)).willReturn(expected);
@@ -156,6 +167,25 @@ class BasicUserServiceTest {
             assertThat(result).isEqualTo(expected);
             assertThat(user.getUserName()).isEqualTo("newKim");
             assertThat(user.getEmail()).isEqualTo("kim@test.com");
+            assertThat(user.getPassword()).isEqualTo("password1234");
+        }
+
+        @Test
+        @DisplayName("성공 - 새 비밀번호를 보내면 해시로 바꿔 저장한다")
+        void updateUser_password_success() {
+            // given
+            UUID userId = UUID.randomUUID();
+            User user = createUser(userId, "kim", "kim@test.com");
+            UserUpdateRequestDto request = new UserUpdateRequestDto(null, null, "newPassword1234");
+
+            given(userRepository.findById(userId)).willReturn(Optional.of(user));
+            given(passwordEncoder.encode("newPassword1234")).willReturn("encoded-newPassword1234");
+
+            // when
+            userService.update(userId, request, null);
+
+            // then
+            assertThat(user.getPassword()).isEqualTo("encoded-newPassword1234");
         }
 
         @Test

@@ -12,6 +12,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsInAnyOrder;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -35,7 +36,8 @@ class UserApiIntegrationTest extends IntegrationTestSupport {
                             .file(jsonPart("userCreateRequest", """
                                     {"username": "kim", "email": "kim@test.com", "password": "password1234"}
                                     """))
-                            .file(new MockMultipartFile("profile", "profile.png", "image/png", new byte[]{1, 2, 3})))
+                            .file(new MockMultipartFile("profile", "profile.png", "image/png", new byte[]{1, 2, 3}))
+                            .with(csrf()))
                     .andExpect(status().isCreated())
                     .andExpect(jsonPath("$.username").value("kim"))
                     .andExpect(jsonPath("$.profile.fileName").value("profile.png"))
@@ -53,7 +55,8 @@ class UserApiIntegrationTest extends IntegrationTestSupport {
             mockMvc.perform(multipart("/api/users")
                             .file(jsonPart("userCreateRequest", """
                                     {"username": "kim", "email": "other@test.com", "password": "password1234"}
-                                    """)))
+                                    """))
+                            .with(csrf()))
                     .andExpect(status().isConflict())
                     .andExpect(jsonPath("$.code").value("DUPLICATE_USERNAME"));
         }
@@ -64,7 +67,8 @@ class UserApiIntegrationTest extends IntegrationTestSupport {
             mockMvc.perform(multipart("/api/users")
                             .file(jsonPart("userCreateRequest", """
                                     {"username": "", "email": "kim@test.com", "password": "password1234"}
-                                    """)))
+                                    """))
+                            .with(csrf()))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.details.username").exists());
 
@@ -84,7 +88,8 @@ class UserApiIntegrationTest extends IntegrationTestSupport {
             mockMvc.perform(multipart(HttpMethod.PATCH, "/api/users/{userId}", userId)
                             .file(jsonPart("userUpdateRequest", """
                                     {"newUsername": "newKim"}
-                                    """)))
+                                    """))
+                            .with(csrf()))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.username").value("newKim"))
                     .andExpect(jsonPath("$.email").value("kim@test.com"));
@@ -98,7 +103,8 @@ class UserApiIntegrationTest extends IntegrationTestSupport {
             mockMvc.perform(multipart(HttpMethod.PATCH, "/api/users/{userId}", UUID.randomUUID())
                             .file(jsonPart("userUpdateRequest", """
                                     {"newUsername": "newKim"}
-                                    """)))
+                                    """))
+                            .with(csrf()))
                     .andExpect(status().isNotFound())
                     .andExpect(jsonPath("$.code").value("USER_NOT_FOUND"));
         }
@@ -113,7 +119,7 @@ class UserApiIntegrationTest extends IntegrationTestSupport {
         void delete_success() throws Exception {
             UUID userId = createUser("kim");
 
-            mockMvc.perform(delete("/api/users/{userId}", userId))
+            mockMvc.perform(delete("/api/users/{userId}", userId).with(csrf()))
                     .andExpect(status().isOk());
 
             assertThat(userRepository.findById(userId)).isEmpty();
@@ -122,7 +128,7 @@ class UserApiIntegrationTest extends IntegrationTestSupport {
         @Test
         @DisplayName("실패 - 없는 사용자면 404")
         void delete_notFound_fail() throws Exception {
-            mockMvc.perform(delete("/api/users/{userId}", UUID.randomUUID()))
+            mockMvc.perform(delete("/api/users/{userId}", UUID.randomUUID()).with(csrf()))
                     .andExpect(status().isNotFound())
                     .andExpect(jsonPath("$.exceptionType").value("UserNotFoundException"));
         }

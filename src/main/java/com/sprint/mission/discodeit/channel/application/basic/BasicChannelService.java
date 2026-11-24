@@ -1,5 +1,14 @@
 package com.sprint.mission.discodeit.channel.application.basic;
 
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
 import com.sprint.mission.discodeit.channel.application.ChannelService;
 import com.sprint.mission.discodeit.channel.domain.Channel;
 import com.sprint.mission.discodeit.channel.domain.ChannelType;
@@ -11,23 +20,17 @@ import com.sprint.mission.discodeit.channel.mapper.ChannelMapper;
 import com.sprint.mission.discodeit.channel.repository.ChannelRepository;
 import com.sprint.mission.discodeit.common.entity.BaseUpdatableEntity;
 import com.sprint.mission.discodeit.common.entity.base.BaseEntity;
-import com.sprint.mission.discodeit.common.exception.UserNotFoundException;
 import com.sprint.mission.discodeit.common.exception.ChannelNotFoundException;
 import com.sprint.mission.discodeit.common.exception.PrivateChannelUpdateNotAllowedException;
+import com.sprint.mission.discodeit.common.exception.UserNotFoundException;
 import com.sprint.mission.discodeit.message.repository.MessageRepository;
 import com.sprint.mission.discodeit.readStatus.domain.ReadStatus;
 import com.sprint.mission.discodeit.readStatus.repository.ReadStatusRepository;
 import com.sprint.mission.discodeit.user.domain.User;
 import com.sprint.mission.discodeit.user.repository.UserRepository;
+
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
-import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.UUID;
 
 @Slf4j
 @Service
@@ -41,6 +44,7 @@ public class BasicChannelService implements ChannelService {
 
     @Override
     @Transactional
+    @PreAuthorize("hasRole('CHANNEL_MANAGER')")
     public ChannelDto publicCreate(PublicChannelCreateRequest request) {
         Channel channel = request.toEntity();
 
@@ -67,16 +71,16 @@ public class BasicChannelService implements ChannelService {
         }
 
         Instant lastMessageAt = messageRepository.findAllByChannelId(channel.getId()).stream()
-                .map(BaseUpdatableEntity::getCreatedAt)
-                .max(Instant::compareTo)
-                .orElse(null);
+            .map(BaseUpdatableEntity::getCreatedAt)
+            .max(Instant::compareTo)
+            .orElse(null);
 
         List<User> users = userIds.stream()
-                .map(userId -> userRepository.findById(userId).orElseThrow(() -> {
-                    log.warn("채널 조회 실패 - 참여자를 찾을 수 없음: channelId = {}, userId = {}", id, userId);
-                    return new UserNotFoundException(userId);
-                }))
-                .toList();
+            .map(userId -> userRepository.findById(userId).orElseThrow(() -> {
+                log.warn("채널 조회 실패 - 참여자를 찾을 수 없음: channelId = {}, userId = {}", id, userId);
+                return new UserNotFoundException(userId);
+            }))
+            .toList();
 
         log.debug("채널 조회 성공 - channelId = {}", id);
         return channelMapper.toDto(channel, users, lastMessageAt);
@@ -91,9 +95,9 @@ public class BasicChannelService implements ChannelService {
         return channels;
     }
 
-
     @Override
     @Transactional
+    @PreAuthorize("hasRole('CHANNEL_MANAGER')")
     public ChannelDto update(UUID id, ChannelUpdateRequestDto request) {
         Channel channel = channelCheck(id);
         if (channel.getChannelType() == ChannelType.PRIVATE) {
@@ -101,13 +105,12 @@ public class BasicChannelService implements ChannelService {
             throw new PrivateChannelUpdateNotAllowedException(id);
         }
         channel.update(request.newName(), request.newDescription());
-//        channelRepository.save(channel1);  // 변경 감지
+        //        channelRepository.save(channel1);  // 변경 감지
 
         Instant lastMessageAt = messageRepository.findAllByChannelId(channel.getId()).stream()
-                .map(BaseEntity::getCreatedAt)
-                .max(Instant::compareTo)
-                .orElse(null);
-
+            .map(BaseEntity::getCreatedAt)
+            .max(Instant::compareTo)
+            .orElse(null);
 
         log.info("채널 수정 성공 - channelId = {}", id);
         return channelMapper.toDto(channel, List.of(), lastMessageAt);
@@ -115,21 +118,21 @@ public class BasicChannelService implements ChannelService {
 
     @Override
     @Transactional
+    @PreAuthorize("hasRole('CHANNEL_MANAGER')")
     public void delete(UUID id) {
 
-//        messageRepository.deleteByChannelId(id);  cascade 처리
-//        readStatusRepository.deleteByChannelId(id);
+        //        messageRepository.deleteByChannelId(id);  cascade 처리
+        //        readStatusRepository.deleteByChannelId(id);
         channelRepository.deleteById(id);
         log.info("채널 삭제 성공 - channelId = {}", id);
     }
 
-
     private Channel channelCheck(UUID id) {
         return channelRepository.findById(id)
-                .orElseThrow(() -> {
-                    log.warn("채널 찾기 실패 - 존재하지 않는 채널: channelId = {}", id);
-                    return new ChannelNotFoundException(id);
-                });
+            .orElseThrow(() -> {
+                log.warn("채널 찾기 실패 - 존재하지 않는 채널: channelId = {}", id);
+                return new ChannelNotFoundException(id);
+            });
     }
 
     private ChannelDto publicChannelCreate(Channel channel) {
@@ -138,7 +141,6 @@ public class BasicChannelService implements ChannelService {
         log.info("public 채널 생성 성공 - channelId = {}, name = {}", channel.getId(), channel.getName());
         return channelMapper.toDto(channel, List.of(), null);
     }
-
 
     private ChannelDto privateChannelCreate(Channel channel, List<UUID> userIds) {
 
@@ -163,6 +165,5 @@ public class BasicChannelService implements ChannelService {
         log.info("privateChannel 생성 성공 - channelId = {}", channel.getId());
         return channelMapper.toDto(channel, participants, null);
     }
-
 
 }

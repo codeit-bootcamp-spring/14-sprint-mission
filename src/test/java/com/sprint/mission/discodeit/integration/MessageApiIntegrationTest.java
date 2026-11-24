@@ -14,6 +14,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.is;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -41,7 +42,8 @@ class MessageApiIntegrationTest extends IntegrationTestSupport {
                             .file(jsonPart("messageCreateRequest", """
                                     {"content": "안녕하세요", "channelId": "%s", "authorId": "%s"}
                                     """.formatted(channelId, authorId)))
-                            .file(new MockMultipartFile("attachments", "a.txt", "text/plain", "hello".getBytes())))
+                            .file(new MockMultipartFile("attachments", "a.txt", "text/plain", "hello".getBytes()))
+                            .with(csrf()))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.content").value("안녕하세요"))
                     .andExpect(jsonPath("$.channelId").value(channelId.toString()))
@@ -61,7 +63,8 @@ class MessageApiIntegrationTest extends IntegrationTestSupport {
             mockMvc.perform(multipart("/api/messages")
                             .file(jsonPart("messageCreateRequest", """
                                     {"content": "안녕하세요", "channelId": "%s", "authorId": "%s"}
-                                    """.formatted(UUID.randomUUID(), authorId))))
+                                    """.formatted(UUID.randomUUID(), authorId)))
+                            .with(csrf()))
                     .andExpect(status().isNotFound())
                     .andExpect(jsonPath("$.code").value("CHANNEL_NOT_FOUND"));
 
@@ -76,7 +79,8 @@ class MessageApiIntegrationTest extends IntegrationTestSupport {
             mockMvc.perform(multipart("/api/messages")
                             .file(jsonPart("messageCreateRequest", """
                                     {"content": "안녕하세요", "channelId": "%s"}
-                                    """.formatted(channelId))))
+                                    """.formatted(channelId)))
+                            .with(csrf()))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.details.authorId").exists());
         }
@@ -95,7 +99,8 @@ class MessageApiIntegrationTest extends IntegrationTestSupport {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("""
                                     {"newContent": "수정된 내용"}
-                                    """))
+                                    """)
+                            .with(csrf()))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.content").value("수정된 내용"));
 
@@ -109,7 +114,8 @@ class MessageApiIntegrationTest extends IntegrationTestSupport {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("""
                                     {"newContent": "수정된 내용"}
-                                    """))
+                                    """)
+                            .with(csrf()))
                     .andExpect(status().isNotFound())
                     .andExpect(jsonPath("$.code").value("MESSAGE_NOT_FOUND"));
         }
@@ -124,7 +130,7 @@ class MessageApiIntegrationTest extends IntegrationTestSupport {
         void delete_success() throws Exception {
             UUID messageId = createMessage(createPublicChannel("일반"), createUser("kim"), "지울 메시지");
 
-            mockMvc.perform(delete("/api/messages/{messageId}", messageId))
+            mockMvc.perform(delete("/api/messages/{messageId}", messageId).with(csrf()))
                     .andExpect(status().isOk());
 
             assertThat(messageRepository.findById(messageId)).isEmpty();
@@ -133,7 +139,7 @@ class MessageApiIntegrationTest extends IntegrationTestSupport {
         @Test
         @DisplayName("실패 - 없는 메시지면 404")
         void delete_notFound_fail() throws Exception {
-            mockMvc.perform(delete("/api/messages/{messageId}", UUID.randomUUID()))
+            mockMvc.perform(delete("/api/messages/{messageId}", UUID.randomUUID()).with(csrf()))
                     .andExpect(status().isNotFound())
                     .andExpect(jsonPath("$.exceptionType").value("MessageNotFoundException"));
         }

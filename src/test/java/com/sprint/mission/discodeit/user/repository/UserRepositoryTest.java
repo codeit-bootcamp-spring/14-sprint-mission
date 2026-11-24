@@ -5,6 +5,7 @@ import com.sprint.mission.discodeit.user.domain.User;
 import com.sprint.mission.discodeit.user.domain.UserStatus;
 import com.sprint.mission.discodeit.common.RepositoryTestConfig;
 import org.hibernate.Hibernate;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -32,6 +33,16 @@ class UserRepositoryTest {
     private UserRepository userRepository;
     @Autowired
     private TestEntityManager em;
+
+    /**
+     * 테스트 컨텍스트들이 같은 인메모리 H2를 공유해서, 통합 테스트 컨텍스트의 AdminInitializer가 만든
+     * 어드민 계정이 남아 있을 수 있다. 테스트 트랜잭션 안에서 지우고 시작한다(테스트 후 롤백).
+     */
+    @BeforeEach
+    void clearInitialUsers() {
+        userRepository.deleteAll();
+        em.flush();
+    }
 
     private User saveUser(String username, String email, boolean withProfile) {
         User user = User.create(username, email, "password1234");

@@ -1,15 +1,22 @@
 package com.sprint.mission.discodeit.auth.controller;
 
-import com.sprint.mission.discodeit.auth.application.AuthService;
-import com.sprint.mission.discodeit.auth.dto.AuthLoginRequestDto;
-import com.sprint.mission.discodeit.user.dto.UserDto;
-import jakarta.validation.Valid;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.web.csrf.CsrfToken;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import com.sprint.mission.discodeit.auth.security.DiscodeitUserDetails;
+import com.sprint.mission.discodeit.user.application.UserService;
+import com.sprint.mission.discodeit.user.dto.UserDto;
+import com.sprint.mission.discodeit.user.dto.UserRoleUpdateRequest;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 @RestController
@@ -17,11 +24,28 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping(value = "/api/auth")
 public class AuthController {
 
-    private final AuthService authService;
+    private final UserService userService;
 
-    @PostMapping(value = "/login")
-    public UserDto login(@Valid @RequestBody AuthLoginRequestDto request) {
-        log.debug("로그인 요청: username={}", request.username());
-        return authService.login(request);
+    @GetMapping("/csrf-token")
+    public ResponseEntity<Void> getCsrfToken(CsrfToken csrfToken) {
+        String tokenValue = csrfToken.getToken();
+        log.debug("CSRF 토큰 요청: {}", tokenValue);
+        return ResponseEntity
+            .status(HttpStatus.NON_AUTHORITATIVE_INFORMATION)
+            .build();
     }
+
+    @GetMapping("/me")
+    public ResponseEntity<UserDto> me(@AuthenticationPrincipal DiscodeitUserDetails userDetails) {
+        if (userDetails == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        return ResponseEntity.ok(userDetails.getUserDto());
+    }
+
+    @PutMapping("/role")
+    public ResponseEntity<UserDto> updateRole(@RequestBody UserRoleUpdateRequest request) {
+        return ResponseEntity.ok(userService.updateRole(request));
+    }
+
 }

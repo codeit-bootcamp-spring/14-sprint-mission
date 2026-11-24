@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -40,7 +41,8 @@ class ChannelApiIntegrationTest extends IntegrationTestSupport {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("""
                                     {"name": "공지", "description": "공지 채널"}
-                                    """))
+                                    """)
+                            .with(csrf()))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.type").value("PUBLIC"))
                     .andExpect(jsonPath("$.name").value("공지"))
@@ -59,7 +61,8 @@ class ChannelApiIntegrationTest extends IntegrationTestSupport {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("""
                                     {"participantIds": ["%s", "%s"]}
-                                    """.formatted(kim, lee)))
+                                    """.formatted(kim, lee))
+                            .with(csrf()))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.type").value("PRIVATE"))
                     .andExpect(jsonPath("$.participants.length()").value(2))
@@ -79,7 +82,8 @@ class ChannelApiIntegrationTest extends IntegrationTestSupport {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("""
                                     {"participantIds": ["%s"]}
-                                    """.formatted(UUID.randomUUID())))
+                                    """.formatted(UUID.randomUUID()))
+                            .with(csrf()))
                     .andExpect(status().isNotFound())
                     .andExpect(jsonPath("$.code").value("USER_NOT_FOUND"));
 
@@ -93,7 +97,8 @@ class ChannelApiIntegrationTest extends IntegrationTestSupport {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("""
                                     {"name": ""}
-                                    """))
+                                    """)
+                            .with(csrf()))
                     .andExpect(status().isBadRequest());
 
             assertThat(channelRepository.findAll()).isEmpty();
@@ -113,7 +118,8 @@ class ChannelApiIntegrationTest extends IntegrationTestSupport {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("""
                                     {"newName": "새공지"}
-                                    """))
+                                    """)
+                            .with(csrf()))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.name").value("새공지"));
 
@@ -128,14 +134,16 @@ class ChannelApiIntegrationTest extends IntegrationTestSupport {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("""
                                     {"participantIds": ["%s"]}
-                                    """.formatted(kim)))
+                                    """.formatted(kim))
+                            .with(csrf()))
                     .andReturn();
 
             mockMvc.perform(patch("/api/channels/{channelId}", idOf(created))
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("""
                                     {"newName": "바꿀수없음"}
-                                    """))
+                                    """)
+                            .with(csrf()))
                     .andExpect(status().isForbidden())
                     .andExpect(jsonPath("$.code").value("PRIVATE_CHANNEL_UPDATE_NOT"));
         }
@@ -147,7 +155,8 @@ class ChannelApiIntegrationTest extends IntegrationTestSupport {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("""
                                     {"newName": "새공지"}
-                                    """))
+                                    """)
+                            .with(csrf()))
                     .andExpect(status().isNotFound())
                     .andExpect(jsonPath("$.code").value("CHANNEL_NOT_FOUND"));
         }
@@ -163,7 +172,7 @@ class ChannelApiIntegrationTest extends IntegrationTestSupport {
             UUID userId = createUser("kim");
             UUID channelId = createPublicChannel("공지");
 
-            mockMvc.perform(delete("/api/channels/{channelId}", channelId))
+            mockMvc.perform(delete("/api/channels/{channelId}", channelId).with(csrf()))
                     .andExpect(status().isOk());
 
             assertThat(channelRepository.findById(channelId)).isEmpty();
@@ -179,7 +188,7 @@ class ChannelApiIntegrationTest extends IntegrationTestSupport {
             UUID target = createPublicChannel("삭제할방");
             createPublicChannel("남을방");
 
-            mockMvc.perform(delete("/api/channels/{channelId}", target))
+            mockMvc.perform(delete("/api/channels/{channelId}", target).with(csrf()))
                     .andExpect(status().isOk());
 
             mockMvc.perform(get("/api/channels").param("userId", userId.toString()))

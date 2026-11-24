@@ -29,3 +29,4 @@ logging:
   level:
     org.hibernate.orm.jdbc.bind: trace
     com.sprint.mission.discodeit: debug
+    org.springframework.security: trace

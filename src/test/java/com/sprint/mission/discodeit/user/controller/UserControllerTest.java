@@ -4,6 +4,7 @@ import com.sprint.mission.discodeit.common.exception.DuplicateUsernameException;
 import com.sprint.mission.discodeit.common.exception.UserNotFoundException;
 import com.sprint.mission.discodeit.user.application.UserService;
 import com.sprint.mission.discodeit.user.application.UserStatusService;
+import com.sprint.mission.discodeit.user.domain.Role;
 import com.sprint.mission.discodeit.user.dto.UserCreateRequestDto;
 import com.sprint.mission.discodeit.user.dto.UserDto;
 import com.sprint.mission.discodeit.user.dto.UserUpdateRequestDto;
@@ -61,7 +62,7 @@ class UserControllerTest {
             // given
             UUID userId = UUID.randomUUID();
             given(userService.create(any(UserCreateRequestDto.class), isNull()))
-                    .willReturn(new UserDto(userId, "kim", "kim@test.com", null, true));
+                    .willReturn(new UserDto(userId, "kim", "kim@test.com", null, true, Role.USER));
 
             // when & then
             mockMvc.perform(multipart("/api/users")
@@ -115,7 +116,7 @@ class UserControllerTest {
         void update_success() throws Exception {
             UUID userId = UUID.randomUUID();
             given(userService.update(eq(userId), any(UserUpdateRequestDto.class), isNull()))
-                    .willReturn(new UserDto(userId, "newKim", "kim@test.com", null, true));
+                    .willReturn(new UserDto(userId, "newKim", "kim@test.com", null, true, Role.USER));
 
             mockMvc.perform(multipart(HttpMethod.PATCH, "/api/users/{userId}", userId)
                             .file(jsonPart("userUpdateRequest", """
@@ -177,8 +178,8 @@ class UserControllerTest {
         @DisplayName("성공 - 사용자 목록 JSON 배열을 반환한다")
         void findAll_success() throws Exception {
             given(userService.findAll()).willReturn(List.of(
-                    new UserDto(UUID.randomUUID(), "kim", "kim@test.com", null, true),
-                    new UserDto(UUID.randomUUID(), "lee", "lee@test.com", null, false)));
+                    new UserDto(UUID.randomUUID(), "kim", "kim@test.com", null, true, Role.USER),
+                    new UserDto(UUID.randomUUID(), "lee", "lee@test.com", null, false, Role.USER)));
 
             mockMvc.perform(get("/api/users"))
                     .andExpect(status().isOk())
