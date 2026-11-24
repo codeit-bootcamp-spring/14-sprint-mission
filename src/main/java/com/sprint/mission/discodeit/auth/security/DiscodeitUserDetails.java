@@ -9,11 +9,13 @@ import org.springframework.security.core.userdetails.UserDetails;
 
 import com.sprint.mission.discodeit.user.dto.UserDto;
 
+import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 
 @Getter
 @RequiredArgsConstructor
+@EqualsAndHashCode(onlyExplicitlyIncluded = true)
 public class DiscodeitUserDetails implements UserDetails {
 
     private final UserDto userDto;
@@ -25,6 +27,7 @@ public class DiscodeitUserDetails implements UserDetails {
     }
 
     @Override
+    @EqualsAndHashCode.Include
     public String getUsername() {
         return userDto.username();
     }

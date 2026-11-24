@@ -7,11 +7,14 @@ import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.session.SessionInformation;
+import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import com.sprint.mission.discodeit.auth.security.DiscodeitUserDetails;
 import com.sprint.mission.discodeit.binaryContent.domain.BinaryContent;
 import com.sprint.mission.discodeit.binaryContent.repository.BinaryContentRepository;
 import com.sprint.mission.discodeit.binaryContent.storage.BinaryContentStorage;
@@ -43,6 +46,7 @@ public class BasicUserService implements UserService {
     private final BinaryContentStorage binaryContentStorage;
     private final UserMapper userMapper;
     private final PasswordEncoder passwordEncoder;
+    private final SessionRegistry sessionRegistry;
 
     @Override
     @Transactional
@@ -64,8 +68,7 @@ public class BasicUserService implements UserService {
         // 사진이 있으면
         BinaryContent binaryContent;
         if (profile != null) {
-            binaryContent = new BinaryContent(profile.getOriginalFilename(),
-                profile.getSize(),
+            binaryContent = new BinaryContent(profile.getOriginalFilename(), profile.getSize(),
                 profile.getContentType());
             binaryContentRepository.save(binaryContent);
             try {
@@ -110,9 +113,7 @@ public class BasicUserService implements UserService {
     @Transactional(readOnly = true)
     public List<UserDto> findAll() {
 
-        List<UserDto> users = userRepository.findAll().stream()
-            .map(userMapper::toDto)
-            .toList();
+        List<UserDto> users = userRepository.findAll().stream().map(userMapper::toDto).toList();
         log.debug("사용자 목록 조회 성공 - count = {}", users.size());
         return users;
     }
@@ -124,8 +125,7 @@ public class BasicUserService implements UserService {
         // 사진이 있으면
         if (profile != null) {
 
-            BinaryContent binaryContent = new BinaryContent(profile.getOriginalFilename(),
-                profile.getSize(),
+            BinaryContent binaryContent = new BinaryContent(profile.getOriginalFilename(), profile.getSize(),
                 profile.getContentType());
 
             user.updateProfile(binaryContent);
@@ -152,8 +152,14 @@ public class BasicUserService implements UserService {
     public UserDto updateRole(UserRoleUpdateRequest request) {
         User user = userCheck(request.userId());
         user.updateRole(request.newRole());
-        log.info("사용자 권한 수정 성공  - userId = {}, role = {}", user.getId(),
-            request.newRole());
+        sessionRegistry.getAllPrincipals()
+            .stream()
+            .filter(principal -> principal instanceof DiscodeitUserDetails details && details.getUserDto()
+                .id()
+                .equals(user.getId()))
+            .flatMap(principal -> sessionRegistry.getAllSessions(principal, false).stream())
+            .forEach(SessionInformation::expireNow);
+        log.info("사용자 권한 수정 성공  - userId = {}, role = {}", user.getId(), request.newRole());
 
         return userMapper.toDto(user);
     }
