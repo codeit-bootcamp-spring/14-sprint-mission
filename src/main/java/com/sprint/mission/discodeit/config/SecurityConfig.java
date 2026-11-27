@@ -1,5 +1,7 @@
 package com.sprint.mission.discodeit.config;
 
+import com.sprint.mission.discodeit.security.LoginFailureHandler;
+import com.sprint.mission.discodeit.security.LoginSuccessHandler;
 import com.sprint.mission.discodeit.security.SpaCsrfTokenRequestHandler;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -15,14 +17,17 @@ import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 public class SecurityConfig {
 
     @Bean
-    public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain filterChain(HttpSecurity http, LoginSuccessHandler loginSuccessHandler,
+                                           LoginFailureHandler loginFailureHandler) throws Exception {
         http
                 .csrf(csrf -> csrf
-                //기본값 HttpSessionCsrfTokenRepository -> 쿠키(XSRF-TOKEN)에 저장
-                //프론트 JS가 쿠키를 읽어야 하므로 HttpOnly = false
-                        .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
-                        //기본값 XorCsrfTokenRequestAttributeHandler -> SPA용 핸들러
-                        .csrfTokenRequestHandler(new SpaCsrfTokenRequestHandler())
+                                .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
+                                .csrfTokenRequestHandler(new SpaCsrfTokenRequestHandler()))
+                // formLogin 흐름은 그대로, 처리 URL과 성공/실패 응답만 교체
+                                .formLogin(login -> login
+                                        .loginProcessingUrl("/api/auth/login")
+                                        .successHandler(loginSuccessHandler)
+                                        .failureHandler(loginFailureHandler)
                 );
         return http.build();
     }
