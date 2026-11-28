@@ -4,6 +4,7 @@ import com.sprint.mission.discodeit.dto.data.UserDto;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
 import java.util.Collection;
@@ -17,8 +18,8 @@ public class DiscodeitUserDetails implements UserDetails {
 
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
-        //권한은 6단계에서 추가합니다. 지금은 빈 목록.
-        return List.of();
+        //hasRole('ADMIN') 은 내부적으ㅗㄹ "ROLE_ADMIN" 권한을 찾으므로 접두사를 붙입니다.
+        return List.of(new SimpleGrantedAuthority("ROLE_" + userDto.role().name()));
     }
     @Override
     public String getUsername() {

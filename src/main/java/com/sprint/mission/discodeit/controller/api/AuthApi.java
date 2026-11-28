@@ -1,6 +1,7 @@
 package com.sprint.mission.discodeit.controller.api;
 
 import com.sprint.mission.discodeit.dto.data.UserDto;
+import com.sprint.mission.discodeit.dto.request.UserRoleUpdateRequest;
 import com.sprint.mission.discodeit.security.DiscodeitUserDetails;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -25,4 +26,12 @@ public interface AuthApi {
             @ApiResponse(responseCode = "401", description = "로그인하지 않음")
     })
     ResponseEntity<UserDto> me(@Parameter(hidden = true)DiscodeitUserDetails userDetails);
+
+    @Operation(summary = "사용자 권한 수정 (ADMIN 전용)")
+    @ApiResponses(value = {@ApiResponse(responseCode = "200", description = "권한 수정 성공",
+    content = @Content(schema = @Schema(implementation = UserDto.class))),
+            @ApiResponse(responseCode = "403", description = "ADMIN 권한 없음"),
+            @ApiResponse(responseCode = "404", description = "사용자를 찾을 수 없음")
+    })
+    ResponseEntity<UserDto> updateRole(@Parameter(description = "권한 수정 정보")UserRoleUpdateRequest request);
 } 
