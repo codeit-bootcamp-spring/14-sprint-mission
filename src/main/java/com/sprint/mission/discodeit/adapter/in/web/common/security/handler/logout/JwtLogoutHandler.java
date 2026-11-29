@@ -1,4 +1,4 @@
-package com.sprint.mission.discodeit.adapter.in.web.common.security;
+package com.sprint.mission.discodeit.adapter.in.web.common.security.handler.logout;
 
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;

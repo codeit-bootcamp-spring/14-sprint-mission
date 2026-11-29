@@ -1,5 +1,6 @@
-package com.sprint.mission.discodeit.adapter.in.web.common.security;
+package com.sprint.mission.discodeit.adapter.in.web.common.security.handler.login;
 
+import com.sprint.mission.discodeit.adapter.in.web.common.security.principal.CustomUserDetails;
 import com.sprint.mission.discodeit.adapter.in.web.controller.user.dto.UserDto;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;

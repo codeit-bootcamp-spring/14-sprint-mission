@@ -1,4 +1,4 @@
-package com.sprint.mission.discodeit.adapter.in.web.common.security;
+package com.sprint.mission.discodeit.adapter.in.web.common.security.jwt;
 
 import org.springframework.security.core.AuthenticationException;
 

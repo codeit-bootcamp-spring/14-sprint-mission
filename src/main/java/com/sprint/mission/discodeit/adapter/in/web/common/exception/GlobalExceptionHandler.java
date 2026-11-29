@@ -1,6 +1,6 @@
 package com.sprint.mission.discodeit.adapter.in.web.common.exception;
 
-import com.sprint.mission.discodeit.adapter.in.web.common.security.InvalidJwtException;
+import com.sprint.mission.discodeit.adapter.in.web.common.security.jwt.InvalidJwtException;
 import com.sprint.mission.discodeit.core.domain.base.DomainException;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;

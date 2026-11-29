@@ -1,6 +1,6 @@
 package com.sprint.mission.discodeit.adapter.out.security;
 
-import com.sprint.mission.discodeit.adapter.in.web.common.security.JwtTokenProvider;
+import com.sprint.mission.discodeit.adapter.in.web.common.security.jwt.JwtTokenProvider;
 import com.sprint.mission.discodeit.core.application.user.port.in.dto.response.UserResult;
 import com.sprint.mission.discodeit.core.application.user.port.out.AuthenticationTokenPort;
 import com.sprint.mission.discodeit.core.application.user.port.out.dto.response.RefreshTokenResult;
