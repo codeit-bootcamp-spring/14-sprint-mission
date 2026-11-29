@@ -116,6 +116,7 @@ public class UserApplication implements UserUseCase, RefreshTokenUseCase {
         }
         readStatuses.deleteAllByUserId(id);
         users.deleteById(id);
+        userSessions.expireSessions(id);
     }
 
     private @Nullable BinaryContent createProfile(CreateBinaryContentCommand profileCreateCommand) {
