@@ -22,25 +22,28 @@ public class InMemoryJwtRegistry implements JwtRegistry {
 
     @Override
     public void registerJwtInformation(JwtInformation jwtInformation) {
-        UUID userId  = jwtInformation.getUserId();
-        if (!origin.containsKey(userId)) {
-            origin.put(userId, new ConcurrentLinkedQueue<>());
-        }
+        origin.compute(jwtInformation.getUserId(), (userId, queue) -> {
+            Queue<JwtInformation> sessions = Objects.isNull(queue)
+                    ? new ConcurrentLinkedQueue<>()
+                    : queue;
 
-        Queue<JwtInformation> queue = origin.get(userId);
-        if (queue.size() >=  maxActiveJwtCount) {
-            queue.poll();
-        }
-        queue.add(jwtInformation);
+            if (sessions.size() >= maxActiveJwtCount) {
+                sessions.poll();
+            }
+            sessions.add(jwtInformation);
+            return sessions;
+        });
     }
 
     @Override
     public void invalidateJwtInformationByUserId(UUID userId) {
-        if (!origin.containsKey(userId)) {
-            throw new InvalidJwtException("해당 유저 session registry가 존재하지 않음");
-        }
-        Queue<JwtInformation> queue = origin.get(userId);
-        queue.poll();
+        origin.compute(userId, (id, queue) -> {
+            if (Objects.isNull(queue)) {
+                throw new InvalidJwtException("해당 유저 session registry가 존재하지 않음");
+            }
+            queue.poll();
+            return queue;
+        });
     }
 
     @Override

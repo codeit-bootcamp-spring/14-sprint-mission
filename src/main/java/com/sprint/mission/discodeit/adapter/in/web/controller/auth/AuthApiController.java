@@ -3,11 +3,14 @@ package com.sprint.mission.discodeit.adapter.in.web.controller.auth;
 import com.sprint.mission.discodeit.adapter.in.web.controller.user.dto.UserDto;
 import com.sprint.mission.discodeit.core.application.user.port.in.RefreshTokenUseCase;
 import com.sprint.mission.discodeit.core.application.user.port.in.UserUseCase;
+import com.sprint.mission.discodeit.core.application.user.port.in.dto.response.JwtResult;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.*;
@@ -17,6 +20,8 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequiredArgsConstructor
 public class AuthApiController {
+
+    private static final String REFRESH_TOKEN = "REFRESH_TOKEN";
 
     private final UserUseCase userUseCase;
     private final RefreshTokenUseCase refreshTokenUseCase;
@@ -40,8 +45,13 @@ public class AuthApiController {
     }
 
     @PostMapping("/refresh")
-    @ResponseStatus(HttpStatus.OK)
-    public JwtDto refresh(@CookieValue(name = "REFRESH_TOKEN", required = false) @NotBlank String refreshToken) {
-        return JwtDto.from(refreshTokenUseCase.refreshToken(refreshToken));
+    public ResponseEntity<JwtDto> refresh(@CookieValue(name = REFRESH_TOKEN, required = false) @NotBlank String refreshToken) {
+        JwtResult refreshed = refreshTokenUseCase.refreshToken(refreshToken);
+        ResponseCookie cookie = ResponseCookie
+                .from(REFRESH_TOKEN, refreshed.refreshToken())
+                .build();
+        return ResponseEntity.ok()
+                .header(HttpHeaders.SET_COOKIE, cookie.toString())
+                .body(JwtDto.from(refreshed));
     }
 }

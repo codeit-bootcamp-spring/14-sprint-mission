@@ -18,6 +18,7 @@ import java.time.Instant;
 import java.util.Base64;
 import java.util.Date;
 import java.util.Objects;
+import java.util.UUID;
 
 @Component
 public class JwtTokenProvider {
@@ -49,6 +50,7 @@ public class JwtTokenProvider {
         Instant now = Instant.now();
         JWTClaimsSet payload = new JWTClaimsSet.Builder()
                 .claim("user", user)
+                .jwtID(UUID.randomUUID().toString())
                 .issueTime(Date.from(now))
                 .expirationTime(Date.from(now.plusSeconds(secondsToAdd)))
                 .build();

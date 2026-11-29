@@ -1,5 +1,7 @@
 package com.sprint.mission.discodeit.adapter.out.security;
 
+import com.sprint.mission.discodeit.adapter.in.web.common.security.jwt.JwtInformation;
+import com.sprint.mission.discodeit.adapter.in.web.common.security.jwt.JwtRegistry;
 import com.sprint.mission.discodeit.adapter.in.web.common.security.jwt.JwtTokenProvider;
 import com.sprint.mission.discodeit.core.application.user.port.in.dto.response.UserResult;
 import com.sprint.mission.discodeit.core.application.user.port.out.AuthenticationTokenPort;
@@ -12,12 +14,14 @@ import org.springframework.stereotype.Component;
 public class AuthenticationTokenAdapter implements AuthenticationTokenPort {
 
     private final JwtTokenProvider jwtTokenProvider;
+    private final JwtRegistry jwtRegistry;
 
     @Override
     public RefreshTokenResult refresh(String refreshToken) {
         UserResult user = jwtTokenProvider.validate(refreshToken);
         String accessToken = jwtTokenProvider.generateAccessToken(user);
         String newRefreshToken = jwtTokenProvider.generateRefreshToken(user);
+        jwtRegistry.rotateJwtInformation(refreshToken, JwtInformation.of(user, accessToken, newRefreshToken));
         return RefreshTokenResult.of(user, accessToken, newRefreshToken);
     }
 }
