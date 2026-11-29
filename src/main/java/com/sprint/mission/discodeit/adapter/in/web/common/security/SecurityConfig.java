@@ -47,7 +47,8 @@ public class SecurityConfig {
                                                    JwtAuthenticationFilter jwtAuthenticationFilter,
                                                    UserDetailsService userDetailsService,
                                                    AuthenticationEntryPoint customAuthenticationEntryPoint,
-                                                   AccessDeniedHandler customAccessDeniedHandler) {
+                                                   AccessDeniedHandler customAccessDeniedHandler,
+                                                   RememberMeProperties rememberMeProperties) {
         return http
                 .csrf(csrf -> csrf
                         .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
@@ -68,6 +69,8 @@ public class SecurityConfig {
                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
                 )
                 .rememberMe(remember -> remember
+                        .key(rememberMeProperties.key())
+                        .tokenValiditySeconds(rememberMeProperties.tokenValiditySeconds())
                         .userDetailsService(userDetailsService)
                 )
                 .exceptionHandling(exception -> exception
