@@ -5,21 +5,29 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.sprint.mission.discodeit.dto.data.JwtInformation;
 import com.sprint.mission.discodeit.dto.request.MessageCreateRequest;
 import com.sprint.mission.discodeit.dto.request.MessageUpdateRequest;
 import com.sprint.mission.discodeit.entity.Channel;
 import com.sprint.mission.discodeit.entity.ChannelType;
 import com.sprint.mission.discodeit.entity.Message;
 import com.sprint.mission.discodeit.entity.User;
+import com.sprint.mission.discodeit.mapper.UserMapper;
 import com.sprint.mission.discodeit.repository.ChannelRepository;
 import com.sprint.mission.discodeit.repository.MessageRepository;
 import com.sprint.mission.discodeit.repository.UserRepository;
+import com.sprint.mission.discodeit.security.DiscodeitUserDetails;
+import com.sprint.mission.discodeit.security.JwtRegistry;
+import com.sprint.mission.discodeit.security.JwtTokenProvider;
+import jakarta.servlet.http.Cookie;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.ActiveProfiles;
@@ -33,32 +41,50 @@ import tools.jackson.databind.ObjectMapper;
 @Transactional
 public class MessageIntegrationTest {
 
+    private static final String CSRF_TOKEN = "test-csrf-token";
+
     @Autowired
     private MockMvc mockMvc;
-
     @Autowired
     private ObjectMapper objectMapper;
-
     @Autowired
     private MessageRepository messageRepository;
-
     @Autowired
     private ChannelRepository channelRepository;
-
     @Autowired
     private UserRepository userRepository;
+    @Autowired
+    private UserMapper userMapper;
+    @Autowired
+    private JwtTokenProvider jwtTokenProvider;
+    @Autowired
+    private JwtRegistry jwtRegistry;
 
     private Channel channel;
     private User user;
+    private String accessToken;
 
     @BeforeEach
-    void setUp() {
+    void setUp() throws Exception {
         channel = channelRepository.saveAndFlush(
             new Channel(ChannelType.PUBLIC, "테스트 채널", "테스트 채널입니다")
         );
         user = userRepository.saveAndFlush(
             new User("kimoo", "kim@gmail.com", "1234", null)
         );
+        DiscodeitUserDetails userDetails = new DiscodeitUserDetails(
+            userMapper.toDto(user), user.getPassword()
+        );
+        accessToken = jwtTokenProvider.generateAccessToken(userDetails);
+        String refreshToken = jwtTokenProvider.generateRefreshToken(userDetails);
+        jwtRegistry.registerJwtInformation(
+            new JwtInformation(userDetails.getUserDto(), accessToken, refreshToken)
+        );
+    }
+
+    @AfterEach
+    void tearDown() {
+        jwtRegistry.invalidateJwtInformationByUserId(user.getId());
     }
 
     @Test
@@ -73,6 +99,9 @@ public class MessageIntegrationTest {
         mockMvc.perform(
                 multipart("/api/messages")
                     .file(jsonPart("messageCreateRequest", request))
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+                    .cookie(new Cookie("XSRF-TOKEN", CSRF_TOKEN))
+                    .header("X-XSRF-TOKEN", CSRF_TOKEN)
                     .contentType(MediaType.MULTIPART_FORM_DATA)
             )
             .andExpect(status().isCreated())
@@ -90,6 +119,9 @@ public class MessageIntegrationTest {
 
         mockMvc.perform(
                 patch("/api/messages/{messageId}", message.getId())
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+                    .cookie(new Cookie("XSRF-TOKEN", CSRF_TOKEN))
+                    .header("X-XSRF-TOKEN", CSRF_TOKEN)
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(objectMapper.writeValueAsString(request))
             )

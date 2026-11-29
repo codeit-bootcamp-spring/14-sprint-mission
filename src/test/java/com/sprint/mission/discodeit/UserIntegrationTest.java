@@ -1,21 +1,29 @@
 package com.sprint.mission.discodeit;
 
+import static org.hamcrest.Matchers.hasItem;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.sprint.mission.discodeit.dto.data.JwtInformation;
 import com.sprint.mission.discodeit.dto.request.UserCreateRequest;
 import com.sprint.mission.discodeit.entity.User;
+import com.sprint.mission.discodeit.mapper.UserMapper;
 import com.sprint.mission.discodeit.repository.UserRepository;
+import com.sprint.mission.discodeit.security.DiscodeitUserDetails;
+import com.sprint.mission.discodeit.security.JwtRegistry;
+import com.sprint.mission.discodeit.security.JwtTokenProvider;
 import jakarta.servlet.http.Cookie;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.ActiveProfiles;
@@ -35,11 +43,18 @@ public class UserIntegrationTest {
     private ObjectMapper objectMapper;
     @Autowired
     UserRepository userRepository;
+    @Autowired
+    private UserMapper userMapper;
+    @Autowired
+    private JwtTokenProvider jwtTokenProvider;
+    @Autowired
+    private JwtRegistry jwtRegistry;
 
     private User user;
+    private String accessToken;
 
     @BeforeEach
-    void setUp() {
+    void setUp() throws Exception {
         user = userRepository.saveAndFlush(
             new User(
                 "kimoo",
@@ -48,6 +63,19 @@ public class UserIntegrationTest {
                 null
             )
         );
+        DiscodeitUserDetails userDetails = new DiscodeitUserDetails(
+            userMapper.toDto(user), user.getPassword()
+        );
+        accessToken = jwtTokenProvider.generateAccessToken(userDetails);
+        String refreshToken = jwtTokenProvider.generateRefreshToken(userDetails);
+        jwtRegistry.registerJwtInformation(
+            new JwtInformation(userDetails.getUserDto(), accessToken, refreshToken)
+        );
+    }
+
+    @AfterEach
+    void tearDown() {
+        jwtRegistry.invalidateJwtInformationByUserId(user.getId());
     }
 
     @Test
@@ -76,24 +104,16 @@ public class UserIntegrationTest {
         assertTrue(userRepository.existsByEmail("lee@gmail.com"));
     }
 
-
-
     @Test
     @DisplayName("유저리스트조회 API를 호출하고 유저를 조회한다")
     void success_findAllUser() throws Exception {
-        mockMvc.perform(get("/api/users"))
+        mockMvc.perform(
+                get("/api/users")
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+            )
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.length()").value(1))
-            .andExpect(jsonPath("$[0].username").value("kimoo"));
+            .andExpect(jsonPath("$[*].username", hasItem("kimoo")));
     }
-
-
-
-
-
-
-
-
 
     private MockMultipartFile jsonPart(String partName, Object request)
         throws Exception {

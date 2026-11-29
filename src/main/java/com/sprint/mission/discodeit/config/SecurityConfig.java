@@ -1,6 +1,11 @@
 package com.sprint.mission.discodeit.config;
 
 import com.sprint.mission.discodeit.common.ErrorResponse;
+import com.sprint.mission.discodeit.security.JwtAuthenticationFilter;
+import com.sprint.mission.discodeit.security.JwtLoginSuccessHandler;
+import com.sprint.mission.discodeit.security.JwtLogoutHandler;
+import com.sprint.mission.discodeit.security.LoginFailureHandler;
+import com.sprint.mission.discodeit.security.SpaCsrfTokenRequestHandler;
 import com.sprint.mission.discodeit.entity.Role;
 import com.sprint.mission.discodeit.entity.User;
 import com.sprint.mission.discodeit.repository.UserRepository;
@@ -22,9 +27,11 @@ import org.springframework.security.access.hierarchicalroles.RoleHierarchy;
 import org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import tools.jackson.databind.ObjectMapper;
@@ -33,7 +40,9 @@ import tools.jackson.databind.ObjectMapper;
 @EnableMethodSecurity
 @RequiredArgsConstructor
 public class SecurityConfig {
-    private final LoginSuccessHandler successHandler;
+    private final JwtLoginSuccessHandler successHandler;
+    private final JwtLogoutHandler jwtLogoutHandler;
+    private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final LoginFailureHandler failureHandler;
     private final ObjectMapper objectMapper;
 
@@ -47,8 +56,8 @@ public class SecurityConfig {
             );
         http.logout(logout -> logout
             .logoutUrl("/api/auth/logout")
+            .addLogoutHandler(jwtLogoutHandler)
             .logoutSuccessHandler(new HttpStatusReturningLogoutSuccessHandler(HttpStatus.NO_CONTENT))
-            .deleteCookies("JSESSIONID")
         );
         http.authorizeHttpRequests(auth -> {
             /* csrf 토큰 발급 */
@@ -59,9 +68,12 @@ public class SecurityConfig {
             auth.requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll();
             /* 로그아웃 */
             auth.requestMatchers(HttpMethod.POST, "/api/auth/logout").permitAll();
+            /* 리프레시 토큰 재발급 */
+            auth.requestMatchers(HttpMethod.POST, "/api/auth/refresh").permitAll();
             /* api가 아닌 요청 */
             auth.requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll();
-            auth.requestMatchers("/actuator/**").permitAll();
+            auth.requestMatchers("/actuator/health", "/actuator/info").permitAll();
+            auth.requestMatchers("/actuator/**").hasRole("ADMIN");
             /* 프론트앤드 */
             auth.requestMatchers("/", "/index.html", "/assets/**", "/favicon.ico").permitAll();
             auth.requestMatchers("/*.js", "/*.css", "/*.png", "/*.svg").permitAll();
@@ -73,6 +85,10 @@ public class SecurityConfig {
             .authenticationEntryPoint((req, res, e) -> writeErrorResponse(res, HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", e))
             .accessDeniedHandler((req, res, e) -> writeErrorResponse(res, HttpStatus.FORBIDDEN, "ACCESS_DENIED", e))
         );
+        http.sessionManagement(session -> session
+            .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
+        );
+        http.addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }
 
@@ -101,9 +117,9 @@ public class SecurityConfig {
     public ApplicationRunner initAdmin(
         UserRepository userRepository,
         PasswordEncoder passwordEncoder,
-        @Value("${discodeit.admin.username:admin}") String username,
-        @Value("${discodeit.admin.email:admin@discodeit.com}") String email,
-        @Value("${discodeit.admin.password:admin1234}") String password
+        @Value("${discodeit.admin.username}") String username,
+        @Value("${discodeit.admin.email}") String email,
+        @Value("${discodeit.admin.password}") String password
     ) {
         return args -> {
             if (userRepository.existsByUsername(username)) {
