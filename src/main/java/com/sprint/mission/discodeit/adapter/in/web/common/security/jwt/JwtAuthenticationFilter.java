@@ -14,7 +14,6 @@ import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
-import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 
@@ -24,9 +23,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtTokenProvider jwtTokenProvider;
     private final AuthenticationEntryPoint authenticationEntryPoint;
+    private final JwtRegistry jwtRegistry;
 
     private static final String BEARER_PREFIX = "Bearer ";
-    private final ObjectMapper objectMapper;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request,
@@ -59,6 +58,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private void authenticate(String token) {
         UserResult user = jwtTokenProvider.validate(token);
+        if (!jwtRegistry.hasActiveJwtInformationByAccessToken(token)) {
+            throw new InvalidJwtException("활성 상태가 아닌 액세스 토큰");
+        }
+
         CustomUserDetails principal = new CustomUserDetails(user, null);
         UsernamePasswordAuthenticationToken authentication = UsernamePasswordAuthenticationToken.authenticated(
                 principal,

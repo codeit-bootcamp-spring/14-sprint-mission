@@ -1,5 +1,7 @@
 package com.sprint.mission.discodeit.adapter.in.web.common.security.handler.login;
 
+import com.sprint.mission.discodeit.adapter.in.web.common.security.jwt.JwtInformation;
+import com.sprint.mission.discodeit.adapter.in.web.common.security.jwt.JwtRegistry;
 import com.sprint.mission.discodeit.adapter.in.web.common.security.jwt.JwtTokenProvider;
 import com.sprint.mission.discodeit.adapter.in.web.common.security.principal.CustomUserDetails;
 import com.sprint.mission.discodeit.adapter.in.web.controller.auth.JwtDto;
@@ -23,6 +25,7 @@ import java.io.IOException;
 public class JwtLoginSuccessHandler implements AuthenticationSuccessHandler {
 
     private final JwtTokenProvider jwtTokenProvider;
+    private final JwtRegistry registry;
     private final ObjectMapper objectMapper;
 
     private static final String REFRESH_TOKEN = "REFRESH_TOKEN";
@@ -45,5 +48,10 @@ public class JwtLoginSuccessHandler implements AuthenticationSuccessHandler {
         response.addCookie(new Cookie(REFRESH_TOKEN, refreshToken));
 
         objectMapper.writeValue(response.getOutputStream(), tokenResponse);
+        registry.registerJwtInformation(JwtInformation.of(
+                user,
+                accessToken,
+                refreshToken
+        ));
     }
 }
