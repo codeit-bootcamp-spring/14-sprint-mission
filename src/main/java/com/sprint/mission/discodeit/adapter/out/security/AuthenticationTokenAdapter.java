@@ -1,5 +1,6 @@
 package com.sprint.mission.discodeit.adapter.out.security;
 
+import com.sprint.mission.discodeit.adapter.in.web.common.security.jwt.InvalidJwtException;
 import com.sprint.mission.discodeit.adapter.in.web.common.security.jwt.JwtInformation;
 import com.sprint.mission.discodeit.adapter.in.web.common.security.jwt.JwtRegistry;
 import com.sprint.mission.discodeit.adapter.in.web.common.security.jwt.JwtTokenProvider;
@@ -19,6 +20,10 @@ public class AuthenticationTokenAdapter implements AuthenticationTokenPort {
     @Override
     public RefreshTokenResult refresh(String refreshToken) {
         UserResult user = jwtTokenProvider.validate(refreshToken);
+        if (!jwtRegistry.hasActiveJwtInformationByRefreshToken(refreshToken)) {
+            throw new InvalidJwtException("활성 상태가 아닌 리프레시 토큰");
+        }
+
         String accessToken = jwtTokenProvider.generateAccessToken(user);
         String newRefreshToken = jwtTokenProvider.generateRefreshToken(user);
         jwtRegistry.rotateJwtInformation(refreshToken, JwtInformation.of(user, accessToken, newRefreshToken));

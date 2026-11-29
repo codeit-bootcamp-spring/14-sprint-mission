@@ -72,14 +72,6 @@ public class InMemoryJwtRegistry implements JwtRegistry {
     @Override
     public void rotateJwtInformation(String refreshToken, JwtInformation newJwtInformation) {
         origin.compute(newJwtInformation.getUserId(), (userId, queue) -> {
-            JwtInformation current = queue == null ? null : queue.peek();
-            if (current == null) {
-                throw new InvalidJwtException("rotate할 refresh token 없음");
-            }
-            if (!current.refreshToken().equals(refreshToken)) {
-                throw new InvalidJwtException("활성 상태가 아닌 리프레시 토큰");
-            }
-
             Queue<JwtInformation> rotatedQueue = new ConcurrentLinkedQueue<>();
             rotatedQueue.add(newJwtInformation);
             return rotatedQueue;
