@@ -67,3 +67,7 @@ bootstrap:
     email: ${BOOTSTRAP_ADMIN_EMAIL}
     username: ${BOOTSTRAP_ADMIN_USERNAME}
     password: ${BOOTSTRAP_ADMIN_PASSWORD}
+
+auth:
+  jwt:
+    secret-key: ${JWS_SIGNING_KEY}
