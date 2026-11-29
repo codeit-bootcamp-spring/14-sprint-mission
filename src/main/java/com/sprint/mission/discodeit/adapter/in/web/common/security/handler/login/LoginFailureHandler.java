@@ -3,7 +3,6 @@ package com.sprint.mission.discodeit.adapter.in.web.common.security.handler.logi
 import com.sprint.mission.discodeit.adapter.in.web.common.exception.ErrorResponse;
 import com.sprint.mission.discodeit.adapter.in.web.common.exception.ErrorResponseMapper;
 import com.sprint.mission.discodeit.core.domain.user.UserExceptionType;
-import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
@@ -23,7 +22,7 @@ public class LoginFailureHandler implements AuthenticationFailureHandler {
     private final ObjectMapper objectMapper;
 
     @Override
-    public void onAuthenticationFailure(HttpServletRequest request, HttpServletResponse response, AuthenticationException exception) throws IOException, ServletException {
+    public void onAuthenticationFailure(HttpServletRequest request, HttpServletResponse response, AuthenticationException exception) throws IOException {
         ErrorResponse errorResponse = ErrorResponseMapper.toResponse(
                 UserExceptionType.LOGIN_FAILED, Instant.now(), exception.getClass().getName()
         );

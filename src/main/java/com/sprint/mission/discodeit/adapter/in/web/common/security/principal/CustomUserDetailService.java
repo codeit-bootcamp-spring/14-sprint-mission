@@ -18,7 +18,8 @@ public class CustomUserDetailService implements UserDetailsService {
     @Override
     @NullMarked
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
-        UserAuthenticationResult result = useCase.getUserForAuthentication(username);
+        UserAuthenticationResult result = useCase.findUserForAuthentication(username)
+                .orElseThrow(() -> new UsernameNotFoundException("인증 실패"));
         return new CustomUserDetails(result.user(), result.passwordHash());
     }
 }

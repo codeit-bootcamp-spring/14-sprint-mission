@@ -12,6 +12,8 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
+import java.util.Optional;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
@@ -25,7 +27,7 @@ class CustomUserDetailServiceTest {
         String password = "test-password";
         User user = User.createUser(username, "test@example.com", passwordEncoder.encode(password), null);
         UserPort users = mock(UserPort.class);
-        when(users.get(username)).thenReturn(user);
+        when(users.findByUsername(username)).thenReturn(Optional.of(user));
 
         var useCase = new UserAuthenticationApplication(users, mock(UserSessionPort.class));
         var provider = new DaoAuthenticationProvider(new CustomUserDetailService(useCase));
@@ -39,5 +41,20 @@ class CustomUserDetailServiceTest {
         assertThatThrownBy(() -> provider.authenticate(
                 UsernamePasswordAuthenticationToken.unauthenticated(username, "wrong-password")))
                 .isInstanceOf(BadCredentialsException.class);
+    }
+
+    @Test
+    void treatsAnUnknownUsernameAsBadCredentials() {
+        String username = "unknown-user";
+        UserPort users = mock(UserPort.class);
+        when(users.findByUsername(username)).thenReturn(Optional.empty());
+
+        var useCase = new UserAuthenticationApplication(users, mock(UserSessionPort.class));
+        var provider = new DaoAuthenticationProvider(new CustomUserDetailService(useCase));
+        provider.setPasswordEncoder(new BCryptPasswordEncoder());
+
+        assertThatThrownBy(() -> provider.authenticate(
+                UsernamePasswordAuthenticationToken.unauthenticated(username, "test-password")))
+                .isExactlyInstanceOf(BadCredentialsException.class);
     }
 }
