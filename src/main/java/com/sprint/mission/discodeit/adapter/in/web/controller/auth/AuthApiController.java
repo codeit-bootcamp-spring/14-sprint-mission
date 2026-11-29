@@ -28,8 +28,8 @@ public class AuthApiController {
 
     @GetMapping("/csrf-token")
     public ResponseEntity<Void> getCsrfToken(CsrfToken csrfToken) {
-        String tokenValue = csrfToken.getToken();
-        log.debug("CSRF 토큰 요청:{}", tokenValue);
+        csrfToken.getToken();
+        log.debug("CSRF 토큰 발급");
 
         return ResponseEntity
                 .status(HttpStatus.NON_AUTHORITATIVE_INFORMATION)
