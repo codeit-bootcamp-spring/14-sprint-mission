@@ -19,12 +19,14 @@ import com.sprint.mission.discodeit.core.domain.user.UserExceptionType;
 import com.sprint.mission.discodeit.core.application.binarycontent.port.out.BinaryContentStoragePort;
 import jakarta.annotation.Nullable;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
 
+@Slf4j
 @ApplicationService
 @RequiredArgsConstructor
 public class UserApplication implements UserUseCase, RefreshTokenUseCase {
@@ -36,7 +38,6 @@ public class UserApplication implements UserUseCase, RefreshTokenUseCase {
 
     private final PasswordEncoder passwordEncoder;
 
-    @MutationLog
     @Transactional
     public UserResult createAccount(
             String username,
@@ -53,6 +54,8 @@ public class UserApplication implements UserUseCase, RefreshTokenUseCase {
         User createdUser = users.save(User.createUser(username, email, encodedPassword, createdProfile));
         saveCreatedProfile(createProfileCommand, createdProfile);
         boolean isOnline = userSessions.isOnline(createdUser.getId());
+
+        log.info("[UserApplication.createAccount]: userId={}", createdUser.getId());
         return UserResult.from(createdUser, isOnline);
     }
 
@@ -81,7 +84,6 @@ public class UserApplication implements UserUseCase, RefreshTokenUseCase {
     }
 
     @PreAuthorize("principal.userId == #id")
-    @MutationLog
     @Transactional
     public UserResult patchUserInfo(UUID id,
                               @Nullable String username, @Nullable String email, @Nullable String password,
@@ -101,6 +103,7 @@ public class UserApplication implements UserUseCase, RefreshTokenUseCase {
 
         saveCreatedProfile(createProfileCommand, createdProfile);
         boolean isOnline = userSessions.isOnline(updated.getId());
+        log.info("[UserApplication.patchUserInfo]: userId={}", updated.getId());
         return UserResult.from(updated, isOnline);
     }
 
