@@ -1,6 +1,5 @@
 package com.sprint.mission.discodeit.adapter.in.web.common.security;
 
-import com.nimbusds.jwt.SignedJWT;
 import com.sprint.mission.discodeit.core.application.user.port.in.dto.response.UserResult;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -17,7 +16,6 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
-import java.text.ParseException;
 
 @Component
 @RequiredArgsConstructor
@@ -59,7 +57,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     }
 
     private void authenticate(String token) {
-        UserResult user = validateAndGetUser(token);
+        UserResult user = jwtTokenProvider.validate(token);
         CustomUserDetails principal = new CustomUserDetails(user, null);
         UsernamePasswordAuthenticationToken authentication = UsernamePasswordAuthenticationToken.authenticated(
                 principal,
@@ -68,15 +66,5 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         );
 
         SecurityContextHolder.getContext().setAuthentication(authentication);
-    }
-
-    private UserResult validateAndGetUser(String token) {
-        try {
-            SignedJWT jwt = jwtTokenProvider.validate(token);
-            Object claim = jwt.getJWTClaimsSet().getClaim("user");
-            return objectMapper.convertValue(claim, UserResult.class);
-        } catch (ParseException | NullPointerException exception) {
-            throw new InvalidJwtException("유효하지 않은 JWT payload", exception);
-        }
     }
 }

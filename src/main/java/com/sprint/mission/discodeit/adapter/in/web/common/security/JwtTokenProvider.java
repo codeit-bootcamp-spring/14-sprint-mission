@@ -11,23 +11,25 @@ import com.nimbusds.jwt.SignedJWT;
 import com.sprint.mission.discodeit.core.application.user.port.in.dto.response.UserResult;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
+import tools.jackson.databind.ObjectMapper;
 
 import java.text.ParseException;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.Date;
 import java.util.Objects;
-import java.util.UUID;
 
 @Component
 public class JwtTokenProvider {
 
     private final byte[] signingKey;
     private final JWSAlgorithm algorithm;
+    private final ObjectMapper objectMapper;
 
-    public JwtTokenProvider(@Value("${auth.jwt.secret-key}") byte[] encodedSignKey) {
+    public JwtTokenProvider(@Value("${auth.jwt.secret-key}") byte[] encodedSignKey, ObjectMapper objectMapper) {
         signingKey = Base64.getDecoder().decode(encodedSignKey);
         algorithm = JWSAlgorithm.HS256;
+        this.objectMapper = objectMapper;
     }
 
     public String generateAccessToken(UserResult user) {
@@ -66,7 +68,7 @@ public class JwtTokenProvider {
         }
     }
 
-    public SignedJWT validate(String token) {
+    public UserResult validate(String token) {
         try {
             SignedJWT jwt = SignedJWT.parse(token);
             validateHashAlgorithm(jwt);
@@ -75,7 +77,9 @@ public class JwtTokenProvider {
             JWTClaimsSet payload = jwt.getJWTClaimsSet();
             validatePeriod(payload);
 
-            return jwt;
+            Object claim = jwt.getJWTClaimsSet().getClaim("user");
+            return objectMapper.convertValue(claim, UserResult.class);
+
         } catch (ParseException exception) {
             throw new InvalidJwtException("유효하지 않은 JWT 형식", exception);
         }

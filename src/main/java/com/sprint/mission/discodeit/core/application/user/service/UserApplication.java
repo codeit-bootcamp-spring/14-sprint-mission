@@ -1,8 +1,11 @@
 package com.sprint.mission.discodeit.core.application.user.service;
 
 import com.sprint.mission.discodeit.core.application.binarycontent.port.in.dto.request.CreateBinaryContentCommand;
+import com.sprint.mission.discodeit.core.application.user.port.in.RefreshTokenUseCase;
 import com.sprint.mission.discodeit.core.application.user.port.in.UserUseCase;
+import com.sprint.mission.discodeit.core.application.user.port.in.dto.response.JwtResult;
 import com.sprint.mission.discodeit.core.application.user.port.in.dto.response.UserResult;
+import com.sprint.mission.discodeit.core.application.user.port.out.AuthenticationTokenPort;
 import com.sprint.mission.discodeit.core.application.user.port.out.UserPort;
 import com.sprint.mission.discodeit.core.application.user.port.out.UserSessionPort;
 import com.sprint.mission.discodeit.core.common.annotation.ApplicationService;
@@ -24,11 +27,12 @@ import java.util.*;
 
 @ApplicationService
 @RequiredArgsConstructor
-public class UserApplication implements UserUseCase {
+public class UserApplication implements UserUseCase, RefreshTokenUseCase {
     private final UserPort users;
     private final ReadStatusPort readStatuses;
     private final BinaryContentStoragePort binaryContentStoragePort;
     private final UserSessionPort userSessions;
+    private final AuthenticationTokenPort authenticationTokenPort;
 
     private final PasswordEncoder passwordEncoder;
 
@@ -147,5 +151,10 @@ public class UserApplication implements UserUseCase {
         String encodedPassword = passwordEncoder.encode(password);
         User admin = User.createAdmin(username, email, encodedPassword);
         users.save(admin);
+    }
+
+    @Override
+    public JwtResult refreshToken(String refreshToken) {
+        return JwtResult.of(authenticationTokenPort.refresh(refreshToken));
     }
 }

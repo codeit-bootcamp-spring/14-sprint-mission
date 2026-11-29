@@ -1,0 +1,23 @@
+package com.sprint.mission.discodeit.adapter.out.security;
+
+import com.sprint.mission.discodeit.adapter.in.web.common.security.JwtTokenProvider;
+import com.sprint.mission.discodeit.core.application.user.port.in.dto.response.UserResult;
+import com.sprint.mission.discodeit.core.application.user.port.out.AuthenticationTokenPort;
+import com.sprint.mission.discodeit.core.application.user.port.out.dto.response.RefreshTokenResult;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
+
+@Component
+@RequiredArgsConstructor
+public class AuthenticationTokenAdapter implements AuthenticationTokenPort {
+
+    private final JwtTokenProvider jwtTokenProvider;
+
+    @Override
+    public RefreshTokenResult refresh(String refreshToken) {
+        UserResult user = jwtTokenProvider.validate(refreshToken);
+        String accessToken = jwtTokenProvider.generateAccessToken(user);
+        String newRefreshToken = jwtTokenProvider.generateRefreshToken(user);
+        return RefreshTokenResult.of(user, accessToken, newRefreshToken);
+    }
+}

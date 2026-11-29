@@ -1,5 +1,6 @@
 package com.sprint.mission.discodeit.adapter.in.web.common.exception;
 
+import com.sprint.mission.discodeit.adapter.in.web.common.security.InvalidJwtException;
 import com.sprint.mission.discodeit.core.domain.base.DomainException;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
@@ -10,8 +11,10 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 
 import java.time.Instant;
 import java.util.*;
@@ -53,6 +56,18 @@ public class GlobalExceptionHandler {
                                 status
                         )
                 );
+    }
+
+    @ExceptionHandler(HandlerMethodValidationException.class)
+    public ResponseEntity<ErrorResponse> handle(HandlerMethodValidationException exception, HttpServletRequest request) {
+        boolean invalidRefreshCookie = exception.getParameterValidationResults().stream()
+                .map(result -> result.getMethodParameter().getParameterAnnotation(CookieValue.class))
+                .anyMatch(cookie -> cookie != null &&
+                        ("REFRESH_TOKEN".equals(cookie.name()) || "REFRESH_TOKEN".equals(cookie.value())));
+        if (invalidRefreshCookie) {
+            return handle(new InvalidJwtException("리프레시 토큰이 없습니다."), request);
+        }
+        return handle(exception);
     }
 
     @ExceptionHandler(AuthenticationException.class)

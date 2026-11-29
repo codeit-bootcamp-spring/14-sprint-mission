@@ -38,9 +38,10 @@ public class JwtLoginSuccessHandler implements AuthenticationSuccessHandler {
         response.setStatus(HttpStatus.OK.value());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setCharacterEncoding("UTF-8");
-        objectMapper.writeValue(response.getOutputStream(), tokenResponse);
 
         String refreshToken = jwtTokenProvider.generateRefreshToken(user);
         response.addCookie(new Cookie(REFRESH_TOKEN, refreshToken));
+
+        objectMapper.writeValue(response.getOutputStream(), tokenResponse);
     }
 }
