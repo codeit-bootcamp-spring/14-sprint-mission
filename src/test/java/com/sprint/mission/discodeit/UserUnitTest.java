@@ -53,7 +53,7 @@ public class UserUnitTest {
             userRepository,
             binaryContentRepository,
             userStatusRepository,
-            new UserMapper(),
+            new UserMapper(jwtRegistry),
             binaryContentStorage,
             passwordEncoder,
             jwtRegistry

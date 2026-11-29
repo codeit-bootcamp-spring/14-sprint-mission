@@ -43,7 +43,7 @@ public class BasicAuthService implements AuthService {
     user.updateRole(request.newRole());
     /* 권한 변경된 사용자가 로그인 상태라면 강제 로그아웃 */
     jwtRegistry.invalidateJwtInformationByUserId(user.getId());
-    return userMapper.toDto(user, false);
+    return userMapper.toDto(user);
   }
 
   @Override

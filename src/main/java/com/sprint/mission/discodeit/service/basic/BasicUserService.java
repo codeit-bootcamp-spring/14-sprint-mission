@@ -172,7 +172,6 @@ public class BasicUserService implements UserService {
   }
 
   private UserDto toDto(User user) {
-    Boolean online = jwtRegistry.hasActiveJwtInformationByUserId(user.getId());
-    return userMapper.toDto(user, online);
+    return userMapper.toDto(user);
   }
 }
