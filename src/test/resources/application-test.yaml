@@ -13,3 +13,9 @@ logging:
   level:
     org.hibernate.SQL: debug
     org.hibernate.orm.jdbc.bind: trace
+
+discodeit:
+  admin:
+    username: test-admin
+    email: test-admin@discodeit.com
+    password: test-admin-password

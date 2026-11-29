@@ -117,9 +117,9 @@ public class SecurityConfig {
     public ApplicationRunner initAdmin(
         UserRepository userRepository,
         PasswordEncoder passwordEncoder,
-        @Value("${discodeit.admin.username:admin}") String username,
-        @Value("${discodeit.admin.email:admin@discodeit.com}") String email,
-        @Value("${discodeit.admin.password:admin1234}") String password
+        @Value("${discodeit.admin.username}") String username,
+        @Value("${discodeit.admin.email}") String email,
+        @Value("${discodeit.admin.password}") String password
     ) {
         return args -> {
             if (userRepository.existsByUsername(username)) {
