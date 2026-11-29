@@ -109,4 +109,13 @@ public class JwtTokenProvider {
             throw new InvalidJwtException("JWT 기한 만료");
         }
     }
+
+    boolean isExpired(String token) {
+        try {
+            validatePeriod(SignedJWT.parse(token).getJWTClaimsSet());
+            return false;
+        } catch (ParseException | InvalidJwtException exception) {
+            return true;
+        }
+    }
 }

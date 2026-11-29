@@ -1,5 +1,6 @@
 package com.sprint.mission.discodeit.adapter.in.web.common.security.jwt;
 
+import lombok.RequiredArgsConstructor;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -11,7 +12,10 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
 @Component
+@RequiredArgsConstructor
 public class InMemoryJwtRegistry implements JwtRegistry {
+
+    private final JwtTokenProvider jwtTokenProvider;
 
     private final int maxActiveJwtCount = 1;
     private final Map<UUID, Queue<JwtInformation>> origin = new ConcurrentHashMap<>(maxActiveJwtCount);
@@ -52,16 +56,16 @@ public class InMemoryJwtRegistry implements JwtRegistry {
     @Override
     public boolean hasActiveJwtInformationByAccessToken(String accessToken) {
         return origin.values().stream()
-                .filter(Objects::nonNull)
                 .map(Queue::peek)
+                .filter(Objects::nonNull)
                 .anyMatch(info -> info.accessToken().equals(accessToken));
     }
 
     @Override
     public boolean hasActiveJwtInformationByRefreshToken(String refreshToken) {
         return origin.values().stream()
-                .filter(Objects::nonNull)
                 .map(Queue::peek)
+                .filter(Objects::nonNull)
                 .anyMatch(info -> info.refreshToken().equals(refreshToken));
     }
 
@@ -82,8 +86,14 @@ public class InMemoryJwtRegistry implements JwtRegistry {
         });
     }
 
+    @Scheduled(fixedDelay = 1000 * 60 * 5)
     @Override
     public void clearExpiredJwtInformation() {
-
+        for (UUID userId : origin.keySet()) {
+            origin.computeIfPresent(userId, (id, queue) -> {
+                queue.removeIf(info -> jwtTokenProvider.isExpired(info.refreshToken()));
+                return queue;
+            });
+        }
     }
 }
