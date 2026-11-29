@@ -72,7 +72,8 @@ public class SecurityConfig {
             auth.requestMatchers(HttpMethod.POST, "/api/auth/refresh").permitAll();
             /* api가 아닌 요청 */
             auth.requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll();
-            auth.requestMatchers("/actuator/**").permitAll();
+            auth.requestMatchers("/actuator/health", "/actuator/info").permitAll();
+            auth.requestMatchers("/actuator/**").hasRole("ADMIN");
             /* 프론트앤드 */
             auth.requestMatchers("/", "/index.html", "/assets/**", "/favicon.ico").permitAll();
             auth.requestMatchers("/*.js", "/*.css", "/*.png", "/*.svg").permitAll();
