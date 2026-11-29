@@ -1,5 +1,6 @@
 package com.sprint.mission.discodeit.exception;
 
+import java.nio.file.AccessDeniedException;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
@@ -59,6 +60,18 @@ public class GlobalExceptionHandler {
     return ResponseEntity
         .status(HttpStatus.BAD_REQUEST)
         .body(response);
+  }
+
+  //권한 없음(403) 처리
+  //@PreAuthorize 검사에 실패하면 서비스 메서드에서 AccessDeniedException이 발생합니다.
+  //처리하지 않으면 위의 Exception 핸들러가 잡아서 500이 되므로, 403으로 응답합니다.
+  @ExceptionHandler(AccessDeniedException.class)
+  public ResponseEntity<ErrorResponse> handleAccessDeniedException(AccessDeniedException ex) {
+    log.warn("권한 없음: {}", ex.getMessage());
+    ErrorResponse response = new ErrorResponse(ex, HttpStatus.FORBIDDEN.value());
+    return ResponseEntity
+            .status(HttpStatus.FORBIDDEN)
+            .body(response);
   }
 
   private HttpStatus determineHttpStatus(DiscodeitException exception) {
