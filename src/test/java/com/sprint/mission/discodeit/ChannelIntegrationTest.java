@@ -6,15 +6,27 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.sprint.mission.discodeit.dto.data.JwtInformation;
 import com.sprint.mission.discodeit.dto.request.PublicChannelCreateRequest;
 import com.sprint.mission.discodeit.entity.Channel;
 import com.sprint.mission.discodeit.entity.ChannelType;
+import com.sprint.mission.discodeit.entity.Role;
+import com.sprint.mission.discodeit.entity.User;
+import com.sprint.mission.discodeit.mapper.UserMapper;
 import com.sprint.mission.discodeit.repository.ChannelRepository;
+import com.sprint.mission.discodeit.repository.UserRepository;
+import com.sprint.mission.discodeit.security.DiscodeitUserDetails;
+import com.sprint.mission.discodeit.security.JwtRegistry;
+import com.sprint.mission.discodeit.security.JwtTokenProvider;
+import jakarta.servlet.http.Cookie;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
@@ -27,14 +39,46 @@ import tools.jackson.databind.ObjectMapper;
 @Transactional
 public class ChannelIntegrationTest {
 
+    private static final String CSRF_TOKEN = "test-csrf-token";
+
     @Autowired
     private MockMvc mockMvc;
-
     @Autowired
     private ObjectMapper objectMapper;
-
     @Autowired
     private ChannelRepository channelRepository;
+    @Autowired
+    private UserRepository userRepository;
+    @Autowired
+    private UserMapper userMapper;
+    @Autowired
+    private JwtTokenProvider jwtTokenProvider;
+    @Autowired
+    private JwtRegistry jwtRegistry;
+
+    private User manager;
+    private String accessToken;
+
+    @BeforeEach
+    void setUp() throws Exception {
+        User user = new User("channelManager", "manager@gmail.com", "1234", null);
+        user.updateRole(Role.CHANNEL_MANAGER);
+        manager = userRepository.saveAndFlush(user);
+
+        DiscodeitUserDetails userDetails = new DiscodeitUserDetails(
+            userMapper.toDto(manager), manager.getPassword()
+        );
+        accessToken = jwtTokenProvider.generateAccessToken(userDetails);
+        String refreshToken = jwtTokenProvider.generateRefreshToken(userDetails);
+        jwtRegistry.registerJwtInformation(
+            new JwtInformation(userDetails.getUserDto(), accessToken, refreshToken)
+        );
+    }
+
+    @AfterEach
+    void tearDown() {
+        jwtRegistry.invalidateJwtInformationByUserId(manager.getId());
+    }
 
     @Test
     @DisplayName("채널생성 API를 호출하고 채널을 생성한다")
@@ -46,6 +90,9 @@ public class ChannelIntegrationTest {
 
         mockMvc.perform(
                 post("/api/channels/public")
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+                    .cookie(new Cookie("XSRF-TOKEN", CSRF_TOKEN))
+                    .header("X-XSRF-TOKEN", CSRF_TOKEN)
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(objectMapper.writeValueAsString(request))
             )
@@ -66,10 +113,14 @@ public class ChannelIntegrationTest {
             )
         );
 
-        mockMvc.perform(delete("/api/channels/{channelId}", channel.getId()))
+        mockMvc.perform(
+                delete("/api/channels/{channelId}", channel.getId())
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+                    .cookie(new Cookie("XSRF-TOKEN", CSRF_TOKEN))
+                    .header("X-XSRF-TOKEN", CSRF_TOKEN)
+            )
             .andExpect(status().isNoContent());
 
         assertTrue(channelRepository.findById(channel.getId()).isEmpty());
     }
-
 }
