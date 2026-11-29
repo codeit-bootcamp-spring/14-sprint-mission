@@ -37,10 +37,7 @@ public class InMemoryJwtRegistry implements JwtRegistry {
 
     @Override
     public void invalidateJwtInformationByUserId(UUID userId) {
-        origin.compute(userId, (id, queue) -> {
-            if (Objects.isNull(queue)) {
-                throw new InvalidJwtException("해당 유저 session registry가 존재하지 않음");
-            }
+        origin.computeIfPresent(userId, (id, queue) -> {
             queue.poll();
             return queue;
         });

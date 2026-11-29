@@ -137,10 +137,8 @@ public class UserApplication implements UserUseCase, RefreshTokenUseCase {
     public UserResult updateUserRole(UUID userId, Role role) {
         User found = users.get(userId);
         User updated = found.updateRole(role);
+        userSessions.expireSessions(updated.getId());
         boolean isOnline = userSessions.isOnline(updated.getId());
-        if (isOnline) {
-            userSessions.expireSessions(updated.getId());
-        }
         return UserResult.from(updated, isOnline);
     }
 
