@@ -71,6 +71,3 @@ bootstrap:
 auth:
   jwt:
     secret-key: ${JWS_SIGNING_KEY}
-  remember-me:
-    key: ${REMEMBER_ME_KEY}
-    token-validity-seconds: ${REMEMBER_ME_TOKEN_VALIDITY_SECONDS:604800}

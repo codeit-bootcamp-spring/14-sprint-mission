@@ -19,7 +19,6 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.security.core.session.SessionRegistryImpl;
-import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.AuthenticationEntryPoint;
@@ -45,10 +44,8 @@ public class SecurityConfig {
                                                    AuthenticationSuccessHandler jwtLoginSuccessHandler,
                                                    LoginFailureHandler loginFailureHandler,
                                                    JwtAuthenticationFilter jwtAuthenticationFilter,
-                                                   UserDetailsService userDetailsService,
                                                    AuthenticationEntryPoint customAuthenticationEntryPoint,
-                                                   AccessDeniedHandler customAccessDeniedHandler,
-                                                   RememberMeProperties rememberMeProperties) {
+                                                   AccessDeniedHandler customAccessDeniedHandler) {
         return http
                 .csrf(csrf -> csrf
                         .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
@@ -67,11 +64,6 @@ public class SecurityConfig {
                 )
                 .sessionManagement(session -> session
                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
-                )
-                .rememberMe(remember -> remember
-                        .key(rememberMeProperties.key())
-                        .tokenValiditySeconds(rememberMeProperties.tokenValiditySeconds())
-                        .userDetailsService(userDetailsService)
                 )
                 .exceptionHandling(exception -> exception
                         .authenticationEntryPoint(customAuthenticationEntryPoint)
