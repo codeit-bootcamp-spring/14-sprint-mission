@@ -1,4 +1,4 @@
-package com.sprint.mission.discodeit.config.security;
+package com.sprint.mission.discodeit.security;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;

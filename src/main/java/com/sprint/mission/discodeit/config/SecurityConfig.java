@@ -1,11 +1,11 @@
 package com.sprint.mission.discodeit.config;
 
 import com.sprint.mission.discodeit.common.ErrorResponse;
-import com.sprint.mission.discodeit.config.security.JwtAuthenticationFilter;
-import com.sprint.mission.discodeit.config.security.JwtLoginSuccessHandler;
-import com.sprint.mission.discodeit.config.security.JwtLogoutHandler;
-import com.sprint.mission.discodeit.config.security.LoginFailureHandler;
-import com.sprint.mission.discodeit.config.security.SpaCsrfTokenRequestHandler;
+import com.sprint.mission.discodeit.security.JwtAuthenticationFilter;
+import com.sprint.mission.discodeit.security.JwtLoginSuccessHandler;
+import com.sprint.mission.discodeit.security.JwtLogoutHandler;
+import com.sprint.mission.discodeit.security.LoginFailureHandler;
+import com.sprint.mission.discodeit.security.SpaCsrfTokenRequestHandler;
 import com.sprint.mission.discodeit.entity.Role;
 import com.sprint.mission.discodeit.entity.User;
 import com.sprint.mission.discodeit.repository.UserRepository;

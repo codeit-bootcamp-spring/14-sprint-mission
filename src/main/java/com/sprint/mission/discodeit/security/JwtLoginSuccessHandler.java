@@ -1,9 +1,8 @@
-package com.sprint.mission.discodeit.config.security;
+package com.sprint.mission.discodeit.security;
 
 import com.nimbusds.jose.JOSEException;
 import com.sprint.mission.discodeit.dto.data.JwtDto;
 import com.sprint.mission.discodeit.dto.data.JwtInformation;
-import com.sprint.mission.discodeit.entity.DiscodeitUserDetails;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
