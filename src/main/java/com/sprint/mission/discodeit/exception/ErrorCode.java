@@ -2,6 +2,7 @@ package com.sprint.mission.discodeit.exception;
 
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 
 @Getter
 @RequiredArgsConstructor
@@ -16,6 +17,7 @@ public enum ErrorCode {
     INVALID_CREDENTIALS("아이디 또는 비밀번호가 올바르지 않습니다."),
     READ_STATUS_NOT_FOUND("읽음 상태 정보를 찾을 수 없습니다."),
     DUPLICATE_READ_STATUS("이미 존재하는 읽음 상태입니다."),
+    INVALID_REFRESH_TOKEN("유효하지 않은 리프레시 토큰입니다."),
     BINARY_CONTENT_NOT_FOUND("파일을 찾을 수 없습니다.");
 
 

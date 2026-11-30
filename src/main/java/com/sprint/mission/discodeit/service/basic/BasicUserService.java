@@ -15,6 +15,7 @@ import com.sprint.mission.discodeit.exception.userstatus.UserStatusNotFoundExcep
 import com.sprint.mission.discodeit.repository.BinaryContentRepository;
 import com.sprint.mission.discodeit.repository.UserRepository;
 import com.sprint.mission.discodeit.repository.UserStatusRepository;
+import com.sprint.mission.discodeit.security.jwt.JwtRegistry;
 import com.sprint.mission.discodeit.service.IService.UserService;
 import com.sprint.mission.discodeit.storage.BinaryContentStorage;
 import java.time.Instant;
@@ -38,6 +39,7 @@ public class BasicUserService implements UserService {
     private final BinaryContentStorage binaryContentStorage;
     private final UserStatusRepository userStatusRepository;
     private final PasswordEncoder passwordEncoder;
+    private final JwtRegistry jwtRegistry;
 
     @Override
     public UserResponseDto create(UserCreateRequestDto userRequest, BinaryContentCreateRequestDto profileRequest) {
@@ -165,17 +167,14 @@ public class BasicUserService implements UserService {
 
         log.info("[ROLE_CHANGE] requesterId={}, targetUserId={}, {} -> {}",
             requesterId, targetUserId, oldRole, newRole);
+        jwtRegistry.invalidateJwtInformationByUserId(targetUserId);
 
-        boolean online = userStatusRepository.findByUser_Id(user.getId())
-            .map(UserStatus::isOnline)
-            .orElse(false);
+
         return toResponse(user);
     }
 
     private UserResponseDto toResponse(User user) {
-        boolean online = userStatusRepository.findByUser_Id(user.getId())
-            .map(UserStatus::isOnline)
-            .orElse(false);
+        boolean online = jwtRegistry.hasActiveJwtInformationByUserId(user.getId());
         return UserResponseDto.from(user, online);
     }
 }
