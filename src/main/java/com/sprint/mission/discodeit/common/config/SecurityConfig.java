@@ -1,8 +1,8 @@
 package com.sprint.mission.discodeit.common.config;
 
 import com.sprint.mission.discodeit.auth.adapter.security.CustomFailureHandler;
-import com.sprint.mission.discodeit.auth.adapter.security.CustomSuccessHandler;
 import com.sprint.mission.discodeit.auth.adapter.security.CustomUserDetailsService;
+import com.sprint.mission.discodeit.auth.adapter.security.JwtCustomSuccessHandler;
 import com.sprint.mission.discodeit.user.domain.Role;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -38,7 +38,7 @@ public class SecurityConfig {
    * */
 
   @Bean
-  public SecurityFilterChain filterChain(HttpSecurity http, CustomSuccessHandler successHandler,
+  public SecurityFilterChain filterChain(HttpSecurity http, JwtCustomSuccessHandler successHandler,
       CustomFailureHandler failureHandler, SessionRegistry sessionRegistry,
       CustomUserDetailsService userDetailsService)
       throws Exception {
