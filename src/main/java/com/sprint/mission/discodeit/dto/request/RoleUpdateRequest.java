@@ -1,11 +1,11 @@
 package com.sprint.mission.discodeit.dto.request;
 
-import java.time.Instant;
+import com.sprint.mission.discodeit.entity.Role;
 import java.util.UUID;
 
-public record UserStatusCreateRequest(
+public record RoleUpdateRequest(
     UUID userId,
-    Instant lastActiveAt
+    Role newRole
 ) {
 
 }
