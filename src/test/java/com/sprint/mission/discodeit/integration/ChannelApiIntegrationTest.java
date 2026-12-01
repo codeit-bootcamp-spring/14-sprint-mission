@@ -23,6 +23,9 @@ import com.sprint.mission.discodeit.service.UserService;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import com.sprint.mission.discodeit.support.TestAuth;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,6 +34,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.web.context.WebApplicationContext;
 import org.springframework.transaction.annotation.Transactional;
 
 @SpringBootTest
@@ -41,6 +45,21 @@ class ChannelApiIntegrationTest {
 
   @Autowired
   private MockMvc mockMvc;
+
+  @Autowired
+  private WebApplicationContext context;
+
+  // 모든 API 가 인증 + CSRF 를 요구하므로, ADMIN 으로 로그인한 상태에서 CSRF 토큰을 붙여 요청합니다.
+  @BeforeEach
+  void setUpSecurity() throws Exception {
+    mockMvc = TestAuth.mockMvcWithCsrf(context);
+    TestAuth.loginAsAdmin();
+  }
+
+  @AfterEach
+  void tearDownSecurity() {
+    TestAuth.logout();
+  }
 
   @Autowired
   private ObjectMapper objectMapper;

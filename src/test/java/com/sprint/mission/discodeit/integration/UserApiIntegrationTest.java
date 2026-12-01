@@ -1,5 +1,6 @@
 package com.sprint.mission.discodeit.integration;
 
+import static org.hamcrest.Matchers.hasItems;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.notNullValue;
@@ -13,12 +14,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import tools.jackson.databind.ObjectMapper;
 import com.sprint.mission.discodeit.dto.data.UserDto;
 import com.sprint.mission.discodeit.dto.request.UserCreateRequest;
-import com.sprint.mission.discodeit.dto.request.UserStatusUpdateRequest;
 import com.sprint.mission.discodeit.dto.request.UserUpdateRequest;
 import com.sprint.mission.discodeit.service.UserService;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
+import com.sprint.mission.discodeit.support.TestAuth;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,6 +31,7 @@ import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.web.context.WebApplicationContext;
 import org.springframework.transaction.annotation.Transactional;
 
 @SpringBootTest
@@ -38,6 +42,21 @@ class UserApiIntegrationTest {
 
   @Autowired
   private MockMvc mockMvc;
+
+  @Autowired
+  private WebApplicationContext context;
+
+  // 모든 API 가 인증 + CSRF 를 요구하므로, ADMIN 으로 로그인한 상태에서 CSRF 토큰을 붙여 요청합니다.
+  @BeforeEach
+  void setUpSecurity() throws Exception {
+    mockMvc = TestAuth.mockMvcWithCsrf(context);
+    TestAuth.loginAsAdmin();
+  }
+
+  @AfterEach
+  void tearDownSecurity() {
+    TestAuth.logout();
+  }
 
   @Autowired
   private ObjectMapper objectMapper;
@@ -80,7 +99,8 @@ class UserApiIntegrationTest {
         .andExpect(jsonPath("$.username", is("testuser")))
         .andExpect(jsonPath("$.email", is("test@example.com")))
         .andExpect(jsonPath("$.profile.fileName", is("profile.jpg")))
-        .andExpect(jsonPath("$.online", is(true)));
+        // 회원가입만 하고 로그인은 하지 않았으므로 세션이 없어 오프라인
+        .andExpect(jsonPath("$.online", is(false)));
   }
 
   @Test
@@ -131,11 +151,9 @@ class UserApiIntegrationTest {
     mockMvc.perform(get("/api/users")
             .contentType(MediaType.APPLICATION_JSON))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$", hasSize(2)))
-        .andExpect(jsonPath("$[0].username", is("user1")))
-        .andExpect(jsonPath("$[0].email", is("user1@example.com")))
-        .andExpect(jsonPath("$[1].username", is("user2")))
-        .andExpect(jsonPath("$[1].email", is("user2@example.com")));
+        // 애플리케이션 시작 시 초기화된 ADMIN 계정도 함께 조회되므로 포함 여부로 검증
+        .andExpect(jsonPath("$[*].username", hasItems("user1", "user2")))
+        .andExpect(jsonPath("$[*].email", hasItems("user1@example.com", "user2@example.com")));
   }
 
   @Test
@@ -151,6 +169,7 @@ class UserApiIntegrationTest {
 
     UserDto createdUser = userService.create(createRequest, Optional.empty());
     UUID userId = createdUser.id();
+    TestAuth.loginAs(createdUser); // 본인만 수정/삭제할 수 있음
 
     UserUpdateRequest updateRequest = new UserUpdateRequest(
         "updateduser",
@@ -193,6 +212,7 @@ class UserApiIntegrationTest {
   void updateUser_Failure_UserNotFound() throws Exception {
     // Given
     UUID nonExistentUserId = UUID.randomUUID();
+    TestAuth.loginAsUserId(nonExistentUserId); // 본인 확인은 통과시키고 404 를 확인
     UserUpdateRequest updateRequest = new UserUpdateRequest(
         "updateduser",
         "updated@example.com",
@@ -230,6 +250,7 @@ class UserApiIntegrationTest {
 
     UserDto createdUser = userService.create(createRequest, Optional.empty());
     UUID userId = createdUser.id();
+    TestAuth.loginAs(createdUser); // 본인만 수정/삭제할 수 있음
 
     // When & Then
     mockMvc.perform(delete("/api/users/{userId}", userId))
@@ -246,54 +267,11 @@ class UserApiIntegrationTest {
   void deleteUser_Failure_UserNotFound() throws Exception {
     // Given
     UUID nonExistentUserId = UUID.randomUUID();
+    TestAuth.loginAsUserId(nonExistentUserId); // 본인 확인은 통과시키고 404 를 확인
 
     // When & Then
     mockMvc.perform(delete("/api/users/{userId}", nonExistentUserId))
         .andExpect(status().isNotFound());
   }
 
-  @Test
-  @DisplayName("사용자 상태 업데이트 API 통합 테스트")
-  void updateUserStatus_Success() throws Exception {
-    // Given
-    // 테스트 사용자 생성 - Service를 통해 초기화
-    UserCreateRequest createRequest = new UserCreateRequest(
-        "statususer",
-        "status@example.com",
-        "Password1!"
-    );
-
-    UserDto createdUser = userService.create(createRequest, Optional.empty());
-    UUID userId = createdUser.id();
-
-    Instant newLastActiveAt = Instant.now();
-    UserStatusUpdateRequest statusUpdateRequest = new UserStatusUpdateRequest(
-        newLastActiveAt
-    );
-    String requestBody = objectMapper.writeValueAsString(statusUpdateRequest);
-
-    // When & Then
-    mockMvc.perform(patch("/api/users/{userId}/userStatus", userId)
-            .contentType(MediaType.APPLICATION_JSON)
-            .content(requestBody))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.lastActiveAt", is(newLastActiveAt.toString())));
-  }
-
-  @Test
-  @DisplayName("사용자 상태 업데이트 실패 API 통합 테스트 - 존재하지 않는 사용자")
-  void updateUserStatus_Failure_UserNotFound() throws Exception {
-    // Given
-    UUID nonExistentUserId = UUID.randomUUID();
-    UserStatusUpdateRequest statusUpdateRequest = new UserStatusUpdateRequest(
-        Instant.now()
-    );
-    String requestBody = objectMapper.writeValueAsString(statusUpdateRequest);
-
-    // When & Then
-    mockMvc.perform(patch("/api/users/{userId}/userStatus", nonExistentUserId)
-            .contentType(MediaType.APPLICATION_JSON)
-            .content(requestBody))
-        .andExpect(status().isNotFound());
-  }
 } 

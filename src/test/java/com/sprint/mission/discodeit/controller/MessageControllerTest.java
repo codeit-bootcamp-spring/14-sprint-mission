@@ -16,6 +16,7 @@ import tools.jackson.databind.ObjectMapper;
 import com.sprint.mission.discodeit.dto.data.BinaryContentDto;
 import com.sprint.mission.discodeit.dto.data.MessageDto;
 import com.sprint.mission.discodeit.dto.data.UserDto;
+import com.sprint.mission.discodeit.entity.Role;
 import com.sprint.mission.discodeit.dto.request.BinaryContentCreateRequest;
 import com.sprint.mission.discodeit.dto.request.MessageCreateRequest;
 import com.sprint.mission.discodeit.dto.request.MessageUpdateRequest;
@@ -29,6 +30,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -38,6 +40,8 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+// 컨트롤러 단위 테스트는 보안 필터를 끄고 컨트롤러 동작만 검증합니다.
+@AutoConfigureMockMvc(addFilters = false)
 @WebMvcTest(MessageController.class)
 class MessageControllerTest {
 
@@ -85,7 +89,7 @@ class MessageControllerTest {
         "test@example.com",
         null,
         true
-    );
+    , Role.USER);
     
     BinaryContentDto attachmentDto = new BinaryContentDto(
         UUID.randomUUID(),
@@ -164,7 +168,7 @@ class MessageControllerTest {
         "test@example.com",
         null,
         true
-    );
+    , Role.USER);
 
     MessageDto updatedMessage = new MessageDto(
         messageId,
@@ -252,7 +256,7 @@ class MessageControllerTest {
         "test@example.com",
         null,
         true
-    );
+    , Role.USER);
     
     List<MessageDto> messages = List.of(
         new MessageDto(

@@ -15,14 +15,15 @@ import org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.core.session.SessionRegistry;
+import org.springframework.security.core.session.SessionRegistryImpl;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
-
-import java.util.logging.Handler;
+import org.springframework.security.web.session.HttpSessionEventPublisher;
 
 @Configuration
 @EnableWebSecurity
@@ -31,7 +32,8 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http, LoginSuccessHandler loginSuccessHandler,
-                                           LoginFailureHandler loginFailureHandler, CustomAccessDeniedHandler accessDeniedHandler) throws Exception {
+                                           LoginFailureHandler loginFailureHandler, CustomAccessDeniedHandler accessDeniedHandler,
+                                           SessionRegistry sessionRegistry) throws Exception {
         http
                 .csrf(csrf -> csrf
                                 .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
@@ -57,7 +59,14 @@ public class SecurityConfig {
                         .anyRequest().authenticated())
                 // 로그인 안 함 -> 401, 권한 없음 -> 403 (리다이렉트 대신 상태 코드)
                 .exceptionHandling(ex -> ex.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))
-                        .accessDeniedHandler(accessDeniedHandler));
+                        .accessDeniedHandler(accessDeniedHandler))
+                        // 같은 계정 동시 로그인 1개만 허용 (새로 로그인하면 이전 세션 만회)
+                        .sessionManagement(management -> management
+                                .sessionConcurrency(concurrency -> concurrency
+                                        .maximumSessions(1)
+                                        .sessionRegistry(sessionRegistry)
+                // 만료된 세션으로 요청하면 401 (기본값은 안내 문구를 200으로 응답)
+                        .expiredSessionStrategy(event -> event.getResponse().setStatus(HttpStatus.UNAUTHORIZED.value()))));
         return http.build();
     }
     @Bean
@@ -80,6 +89,18 @@ public class SecurityConfig {
         DefaultMethodSecurityExpressionHandler handler = new DefaultMethodSecurityExpressionHandler();
         handler.setRoleHierarchy(roleHierarchy);
         return handler;
+    }
+
+    // 로그인 중인 사용자와 세션을 기록하는 장부
+    @Bean
+    public SessionRegistry sessionRegistry() {
+        return new SessionRegistryImpl();
+    }
+
+    // 로그아웃 등으로 HttpSession이 끝나면 SessionRegistry 에서도 자동으로 정리되게 함
+    @Bean
+    public HttpSessionEventPublisher httpSessionEventPublisher() {
+        return new HttpSessionEventPublisher();
     }
 
 }
