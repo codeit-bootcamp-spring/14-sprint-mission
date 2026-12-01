@@ -4,6 +4,7 @@ import com.sprint.mission.discodeit.security.CustomAccessDeniedHandler;
 import com.sprint.mission.discodeit.security.LoginFailureHandler;
 import com.sprint.mission.discodeit.security.LoginSuccessHandler;
 import com.sprint.mission.discodeit.security.SpaCsrfTokenRequestHandler;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -17,6 +18,7 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.security.core.session.SessionRegistryImpl;
+import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
@@ -33,7 +35,10 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http, LoginSuccessHandler loginSuccessHandler,
                                            LoginFailureHandler loginFailureHandler, CustomAccessDeniedHandler accessDeniedHandler,
-                                           SessionRegistry sessionRegistry) throws Exception {
+                                           SessionRegistry sessionRegistry, UserDetailsService userDetailsService,
+                                           @Value ("${discodeit.security.remember-me.key}") String rememberMeKey,
+                                           @Value ("${discodeit.security.remember-me.token-validity-seconds}")
+                                           int rememberValiditySeconds) throws Exception {
         http
                 .csrf(csrf -> csrf
                                 .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
@@ -66,7 +71,10 @@ public class SecurityConfig {
                                         .maximumSessions(1)
                                         .sessionRegistry(sessionRegistry)
                 // 만료된 세션으로 요청하면 401 (기본값은 안내 문구를 200으로 응답)
-                        .expiredSessionStrategy(event -> event.getResponse().setStatus(HttpStatus.UNAUTHORIZED.value()))));
+                        .expiredSessionStrategy(event -> event.getResponse().setStatus(HttpStatus.UNAUTHORIZED.value()))))
+                // 로그인 유지: remember-me=true로 로그인하면 세션이 사라져도 쿠키로 자동 재로그인
+                .rememberMe(rememberMe -> rememberMe.key(rememberMeKey)
+                        .tokenValiditySeconds(rememberValiditySeconds).userDetailsService(userDetailsService));
         return http.build();
     }
     @Bean

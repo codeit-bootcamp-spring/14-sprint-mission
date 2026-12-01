@@ -27,6 +27,7 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import lombok.extern.slf4j.Slf4j;
@@ -110,6 +111,8 @@ public class BasicMessageService implements MessageService {
     return pageResponseMapper.fromSlice(slice, nextCursor);
   }
 
+  // 작성자 본인만 수정할 수 있습니다.
+  @PreAuthorize("messageSecurity.isAuthor(#messageId, principal.userDto.id")
   @Transactional
   @Override
   public MessageDto update(UUID messageId, MessageUpdateRequest request) {
@@ -122,6 +125,8 @@ public class BasicMessageService implements MessageService {
     return messageMapper.toDto(message);
   }
 
+  // 작성자 본인만 삭제할 수 있습니다.
+  @PreAuthorize("messageSecurity.isAuthor(#messageId, principal.userDto.id")
   @Transactional
   @Override
   public void delete(UUID messageId) {
