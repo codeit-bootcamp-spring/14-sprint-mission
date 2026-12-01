@@ -112,7 +112,7 @@ public class BasicMessageService implements MessageService {
   }
 
   // 작성자 본인만 수정할 수 있습니다.
-  @PreAuthorize("messageSecurity.isAuthor(#messageId, principal.userDto.id")
+  @PreAuthorize("@messageSecurity.isAuthor(#messageId, principal.userDto.id)")
   @Transactional
   @Override
   public MessageDto update(UUID messageId, MessageUpdateRequest request) {
@@ -126,7 +126,7 @@ public class BasicMessageService implements MessageService {
   }
 
   // 작성자 본인만 삭제할 수 있습니다.
-  @PreAuthorize("messageSecurity.isAuthor(#messageId, principal.userDto.id")
+  @PreAuthorize("@messageSecurity.isAuthor(#messageId, principal.userDto.id)")
   @Transactional
   @Override
   public void delete(UUID messageId) {
