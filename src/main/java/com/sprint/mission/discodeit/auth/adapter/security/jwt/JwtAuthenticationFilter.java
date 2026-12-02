@@ -41,7 +41,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     try {
       String token = header.substring(prefix.length());
       UUID userId = tokenProvider.verify(token, TokenUse.ACCESS);
-      if (!jwtRegistry.hasActiveJwtInformationByAccessToken(token)) {
+      if (!jwtRegistry.hasActiveJwtInformationByAccessToken(userId, token)) {
         throw new DiscodeitRuntimeException(ErrorCode.INVALID_JWT);
       }
 

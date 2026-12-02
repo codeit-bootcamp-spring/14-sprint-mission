@@ -6,7 +6,6 @@ import com.sprint.mission.discodeit.auth.application.provided.JwtRegistry;
 import com.sprint.mission.discodeit.common.exception.DiscodeitRuntimeException;
 import com.sprint.mission.discodeit.common.exception.ErrorCode;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Queue;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -71,11 +70,11 @@ public class InMemoryJwtRegistry implements JwtRegistry {
   }
 
   @Override
-  public boolean hasActiveJwtInformationByAccessToken(String accessToken) {
-    return origin.values().stream()
-        .map(Queue::peek)
-        .filter(Objects::nonNull)
-        .anyMatch(infos -> accessToken.equals(infos.accessToken()));
+  public boolean hasActiveJwtInformationByAccessToken(UUID userId, String accessToken) {
+    JwtInformation active = origin.get(userId).peek();
+
+    return active != null && accessToken.equals(active.accessToken());
+
   }
 
   @Override

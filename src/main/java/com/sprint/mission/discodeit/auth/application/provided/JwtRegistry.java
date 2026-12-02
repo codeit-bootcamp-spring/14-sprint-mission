@@ -15,7 +15,7 @@ public interface JwtRegistry {
 
   boolean hasActiveJwtInformationByRefreshToken(String refreshToken);
 
-  boolean hasActiveJwtInformationByAccessToken(String accessToken);
+  boolean hasActiveJwtInformationByAccessToken(UUID userId, String accessToken);
 
   boolean rotateJwtInformation(String refreshToken, JwtInformation newInformation);
 
