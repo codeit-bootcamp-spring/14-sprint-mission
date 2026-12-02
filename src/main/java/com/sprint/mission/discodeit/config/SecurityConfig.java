@@ -1,9 +1,8 @@
 package com.sprint.mission.discodeit.config;
 
-import jakarta.servlet.http.HttpServletResponse;
+import com.sprint.mission.discodeit.common.security.jwt.JwtAuthenticationFilter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -15,9 +14,7 @@ import org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
-import org.springframework.security.core.session.SessionRegistry;
-import org.springframework.security.core.session.SessionRegistryImpl;
-import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
@@ -25,10 +22,11 @@ import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.authentication.AuthenticationFailureHandler;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.authentication.logout.LogoutHandler;
 import org.springframework.security.web.authentication.logout.LogoutSuccessHandler;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestHandler;
-import org.springframework.security.web.session.HttpSessionEventPublisher;
 
 @Slf4j
 @Configuration
@@ -37,20 +35,17 @@ import org.springframework.security.web.session.HttpSessionEventPublisher;
 @RequiredArgsConstructor
 public class SecurityConfig {
     private final CsrfTokenRequestHandler spaCsrfTokenRequestHandler;
-    private final AuthenticationSuccessHandler loginSuccessHandler;
+    private final AuthenticationSuccessHandler jwtLoginSuccessHandler;
     private final AuthenticationFailureHandler loginFailureHandler;
     private final LogoutSuccessHandler httpStatusReturningLogoutSuccessHandler;
     private final AccessDeniedHandler discodeitAccessDeniedHandler;
-
-    @Value("${discodeit.security.remember-me.secret-key}")
-    private String rememberMeKey;
+    private final LogoutHandler jwtLogoutHandler;
 
 
     @Bean
     public SecurityFilterChain securityFilterChain(
             HttpSecurity http,
-            SessionRegistry sessionRegistry,
-            UserDetailsService userDetailsService
+            JwtAuthenticationFilter jwtAuthenticationFilter
     ) throws Exception {
 
         http.csrf(csrf -> csrf
@@ -59,22 +54,25 @@ public class SecurityConfig {
         );
 
 
-//        http.formLogin(Customizer.withDefaults());
         http.formLogin(login -> login
                 .loginProcessingUrl("/api/auth/login")
-                .successHandler(loginSuccessHandler)
+                .successHandler(jwtLoginSuccessHandler)
                 .failureHandler(loginFailureHandler)
         );
+
+        http.addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
         http.logout(logout -> logout
                 .logoutUrl("/api/auth/logout")
                 .logoutSuccessHandler(httpStatusReturningLogoutSuccessHandler)
+                .addLogoutHandler(jwtLogoutHandler)
         );
 
         http.authorizeHttpRequests(auth -> auth
                 .requestMatchers("/api/auth/csrf-token").permitAll()         // csrf 토큰 발급
                 .requestMatchers(HttpMethod.POST, "/api/users").permitAll()  // 회원가입
                 .requestMatchers("/api/auth/login").permitAll()              // 로그인 요청
+                .requestMatchers("/api/auth/refresh").permitAll()            // 리프레시 토큰
                 .requestMatchers("/api/auth/logout").permitAll()             // 로그아웃 요청
                 .requestMatchers("/", "/index.html", "/favicon.ico", "/assets/**").permitAll()        // React 정적 리소스
                 .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()   // Swagger
@@ -88,40 +86,14 @@ public class SecurityConfig {
                 .accessDeniedHandler(discodeitAccessDeniedHandler)
         );
 
-        // 세션 관리(동일 계정 동시 로그인 방지)
+        // 세션 미사용 (JWT로 매 요청 인증 → STATELESS)
         http.sessionManagement(management -> management
-                .sessionConcurrency(concurrency -> concurrency
-                        .maximumSessions(1)                 // 계정당 세션 최대 1개
-                        .maxSessionsPreventsLogin(false)    // 새 로그인 허용 + 기존 세션 만료 (true: 새 로그인 차단, false(기본값): 기존 세션 만료)
-                        .sessionRegistry(sessionRegistry)   // 유저별 세션을 기록할 저장소
-                        .expiredSessionStrategy(event ->           // 만료된 세션으로 요청이 오면 401 응답
-                                event.getResponse().setStatus(HttpServletResponse.SC_UNAUTHORIZED))
-                )
-        );
-
-        // 로그인 상태 유지 (세션이 없어도 remember-me 쿠키로 자동 로그인)
-        http.rememberMe(remember -> remember
-                .key(rememberMeKey)                      // 토큰 생성/검증에 쓰는 비밀 키
-                .rememberMeParameter("remember-me")      // 로그인 요청에서 체크 여부를 받을 파라미터 이름
-                .tokenValiditySeconds(86400 * 14)        // 유지 기간 14일 (초 단위)
-                .userDetailsService(userDetailsService)  // 자동 로그인할 때 유저 정보를 조회할 서비스
+                .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
         );
 
         return http.build();
     }
 
-
-    // 유저별로 어떤 세션들이 있는지 기록하는 저장소 (권한 변경 시 해당 유저 세션을 찾아 만료시키는 용도)
-    @Bean
-    public SessionRegistry sessionRegistry() {
-        return new SessionRegistryImpl();
-    }
-
-    // HttpSession이 없어지면(로그아웃, 타임아웃) SessionRegistry에서도 해당 세션 정보를 지우기 위해 등록
-    @Bean
-    public HttpSessionEventPublisher httpSessionEventPublisher() {
-        return new HttpSessionEventPublisher();
-    }
 
     // 비밀번호
     @Bean

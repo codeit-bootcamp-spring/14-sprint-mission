@@ -1,15 +1,22 @@
 package com.sprint.mission.discodeit.service.user;
 
+import com.nimbusds.jwt.JWTClaimsSet;
+import com.sprint.mission.discodeit.common.security.jwt.JwtInformation;
+import com.sprint.mission.discodeit.common.security.jwt.JwtRegistry;
+import com.sprint.mission.discodeit.common.security.jwt.JwtTokenProvider;
+import com.sprint.mission.discodeit.dto.auth.JwtDto;
 import com.sprint.mission.discodeit.dto.auth.UserRoleUpdateRequest;
 import com.sprint.mission.discodeit.dto.binarycontent.BinaryContentCreateRequestDto;
 import com.sprint.mission.discodeit.dto.user.UserCreateRequest;
 import com.sprint.mission.discodeit.dto.user.UserIdRequestDto;
 import com.sprint.mission.discodeit.dto.user.UserUpdateRequest;
 import com.sprint.mission.discodeit.dto.user.data.UserDto;
+import com.sprint.mission.discodeit.entity.base.TokenType;
 import com.sprint.mission.discodeit.entity.binarycontent.BinaryContent;
 import com.sprint.mission.discodeit.entity.user.User;
 import com.sprint.mission.discodeit.exception.user.UserDuplicateEmailException;
 import com.sprint.mission.discodeit.exception.user.UserDuplicateNameException;
+import com.sprint.mission.discodeit.exception.user.UserUnauthorizedException;
 import com.sprint.mission.discodeit.mapper.UserMapper;
 import com.sprint.mission.discodeit.repository.BinaryContentRepository;
 import com.sprint.mission.discodeit.repository.UserRepository;
@@ -39,6 +46,8 @@ public class BasicUserService implements UserService {
     private final BinaryContentStorage binaryContentStorage;
     private final PasswordEncoder passwordEncoder;
     private final AuthService authService;
+    private final JwtTokenProvider jwtTokenProvider;
+    private final JwtRegistry jwtRegistry;
 
     @Override
     @Transactional
@@ -172,6 +181,39 @@ public class BasicUserService implements UserService {
 
         entity.updateRole(request.newRole());
 
+        jwtRegistry.invalidateJwtInformationByUserId(entity.getId());
+
         return userMapper.toDto(entity, authService.isOnline(entity.getId()));
+    }
+
+    @Override
+    @Transactional
+    public JwtDto reissueAccessToken(String refreshToken) {
+        // 1. 레지스트리에 활성 상태인지 확인 (로그아웃·권한 변경·다른 기기 로그인으로 무효화된 토큰 차단)
+        if (!jwtRegistry.hasActiveJwtInformationByRefreshToken(refreshToken)) {
+            throw new UserUnauthorizedException(Map.of("reason", "잘못된 토큰입니다."));
+        }
+
+        // 2. 리프레시 토큰 검증 (서명·만료·타입)
+        JWTClaimsSet claims;
+        try {
+            claims = jwtTokenProvider.getClaims(refreshToken, TokenType.REFRESH_TOKEN);
+        } catch (IllegalArgumentException e) {
+            throw new UserUnauthorizedException(Map.of("reason", e.getMessage()));
+        }
+
+        // 3. 사용자 조회
+        User user = userRepository.findByUsername(claims.getSubject())
+                .orElseThrow(() -> new UserUnauthorizedException(Map.of("reason", "사용자 없음")));
+
+        // 4. 새 액세스 토큰 발급
+        String accessToken = jwtTokenProvider.generateAccessToken(user.getUsername(), user.getRole().name());
+        UserDto userDto = userMapper.toDto(user, true);
+
+        // 5. 레지스트리 정보 교체 및 응답
+        JwtInformation jwtInformation = JwtInformation.of(userDto, accessToken, refreshToken);
+        jwtRegistry.rotateJwtInformation(refreshToken, jwtInformation);
+
+        return new JwtDto(userDto, accessToken);
     }
 }
