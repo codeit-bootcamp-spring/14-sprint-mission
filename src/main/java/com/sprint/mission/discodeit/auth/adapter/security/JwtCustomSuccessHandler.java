@@ -4,6 +4,8 @@ import com.sprint.mission.discodeit.auth.adapter.api.response.JwtDto;
 import com.sprint.mission.discodeit.auth.adapter.security.jwt.JwtCookieWriter;
 import com.sprint.mission.discodeit.auth.adapter.security.jwt.JwtTokenProvider;
 import com.sprint.mission.discodeit.auth.adapter.security.jwt.JwtTokenProvider.TokenUse;
+import com.sprint.mission.discodeit.auth.application.dto.JwtInformation;
+import com.sprint.mission.discodeit.auth.application.provided.JwtRegistry;
 import com.sprint.mission.discodeit.user.application.dto.UserDto;
 import com.sprint.mission.discodeit.user.application.provided.query.UserFinder;
 import jakarta.servlet.http.HttpServletRequest;
@@ -25,6 +27,7 @@ public class JwtCustomSuccessHandler implements AuthenticationSuccessHandler {
   private final JsonMapper jsonMapper;
   private final JwtTokenProvider jwtTokenProvider;
   private final JwtCookieWriter cookieWriter;
+  private final JwtRegistry jwtRegistry;
 
   @Override
   public void onAuthenticationSuccess(HttpServletRequest request, HttpServletResponse response,
@@ -36,6 +39,7 @@ public class JwtCustomSuccessHandler implements AuthenticationSuccessHandler {
 
     String accessToken = jwtTokenProvider.issue(userId, TokenUse.ACCESS);
     String refreshToken = jwtTokenProvider.issue(userId, TokenUse.REFRESH);
+    jwtRegistry.registerJwtInformation(new JwtInformation(userDto, accessToken, refreshToken));
     cookieWriter.writeRefreshToken(request, response, refreshToken);
 
     response.setStatus(HttpServletResponse.SC_OK);

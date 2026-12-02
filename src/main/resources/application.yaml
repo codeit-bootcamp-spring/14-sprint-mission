@@ -2,9 +2,6 @@ spring:
   profiles:
     default: dev
 
-  discodeit:
-    jwt:
-      secret: ${JWT_SECRET}
 
   application:
     name: discodeit
@@ -24,6 +21,8 @@ spring:
         globally_quoted_identifiers: true
   # 바이너리 컨텐츠 저장
 discodeit:
+  jwt:
+    secret: ${JWT_SECRET}
   storage:
     type: local
     local:

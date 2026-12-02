@@ -3,6 +3,7 @@ package com.sprint.mission.discodeit.auth.adapter.security.jwt;
 import com.sprint.mission.discodeit.auth.adapter.security.CustomUserDetails;
 import com.sprint.mission.discodeit.auth.adapter.security.CustomUserDetailsService;
 import com.sprint.mission.discodeit.auth.adapter.security.jwt.JwtTokenProvider.TokenUse;
+import com.sprint.mission.discodeit.auth.application.provided.JwtRegistry;
 import com.sprint.mission.discodeit.common.exception.DiscodeitRuntimeException;
 import com.sprint.mission.discodeit.common.exception.ErrorCode;
 import jakarta.servlet.FilterChain;
@@ -23,13 +24,14 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
   private final JwtTokenProvider tokenProvider;
   private final CustomUserDetailsService userDetailsService;
+  private final JwtRegistry jwtRegistry;
 
   @Override
   protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
       FilterChain filterChain) throws ServletException, IOException {
 
     String header = request.getHeader(HttpHeaders.AUTHORIZATION);
-    String prefix = "Bearer";
+    String prefix = "Bearer ";
 
     if (header == null || !header.regionMatches(true, 0, prefix, 0, prefix.length())) {
       filterChain.doFilter(request, response);
@@ -39,6 +41,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     try {
       String token = header.substring(prefix.length());
       UUID userId = tokenProvider.verify(token, TokenUse.ACCESS);
+      if (!jwtRegistry.hasActiveJwtInformationByAccessToken(token)) {
+        throw new DiscodeitRuntimeException(ErrorCode.INVALID_JWT);
+      }
+
       CustomUserDetails principal = userDetailsService.loadUserById(userId);
       UsernamePasswordAuthenticationToken authenticated = UsernamePasswordAuthenticationToken.authenticated(
           principal, null,
