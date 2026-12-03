@@ -6,6 +6,7 @@ import com.sprint.mission.discodeit.dto.user.UserResponseDto;
 import com.sprint.mission.discodeit.dto.user.UserRoleUpdateRequestDto;
 import com.sprint.mission.discodeit.dto.user.UserUpdateRequestDto;
 import com.sprint.mission.discodeit.entity.BinaryContent;
+import com.sprint.mission.discodeit.entity.Role;
 import com.sprint.mission.discodeit.entity.User;
 import com.sprint.mission.discodeit.entity.UserStatus;
 import com.sprint.mission.discodeit.exception.user.UserAlreadyExistException;
@@ -14,6 +15,7 @@ import com.sprint.mission.discodeit.exception.userstatus.UserStatusNotFoundExcep
 import com.sprint.mission.discodeit.repository.BinaryContentRepository;
 import com.sprint.mission.discodeit.repository.UserRepository;
 import com.sprint.mission.discodeit.repository.UserStatusRepository;
+import com.sprint.mission.discodeit.security.jwt.JwtRegistry;
 import com.sprint.mission.discodeit.service.IService.UserService;
 import com.sprint.mission.discodeit.storage.BinaryContentStorage;
 import java.time.Instant;
@@ -37,6 +39,7 @@ public class BasicUserService implements UserService {
     private final BinaryContentStorage binaryContentStorage;
     private final UserStatusRepository userStatusRepository;
     private final PasswordEncoder passwordEncoder;
+    private final JwtRegistry jwtRegistry;
 
     @Override
     public UserResponseDto create(UserCreateRequestDto userRequest, BinaryContentCreateRequestDto profileRequest) {
@@ -151,16 +154,27 @@ public class BasicUserService implements UserService {
 
     @Override
     @PreAuthorize("hasRole('ADMIN')")
-    public UserResponseDto updateRole(UserRoleUpdateRequestDto request) {
-        User user = userRepository.findById(request.userId())
-            .orElseThrow(() -> new UserNotFoundException(request.userId()));
+    public UserResponseDto updateRole(UUID requesterId, UUID targetUserId, Role newRole) {
+        User user = userRepository.findById(targetUserId)
+            .orElseThrow(() -> new UserNotFoundException(targetUserId));
 
-        user.updateRole(request.newRole());
+        Role oldRole = user.getRole();
+        if (oldRole == newRole) {
+            return toResponse(user);
+        }
 
-        boolean online = userStatusRepository.findByUser_Id(user.getId())
-            .map(UserStatus::isOnline)
-            .orElse(false);
-        return UserResponseDto.from(user, online);
+        user.updateRole(newRole);
+
+        log.info("[ROLE_CHANGE] requesterId={}, targetUserId={}, {} -> {}",
+            requesterId, targetUserId, oldRole, newRole);
+        jwtRegistry.invalidateJwtInformationByUserId(targetUserId);
+
+
+        return toResponse(user);
     }
 
+    private UserResponseDto toResponse(User user) {
+        boolean online = jwtRegistry.hasActiveJwtInformationByUserId(user.getId());
+        return UserResponseDto.from(user, online);
+    }
 }

@@ -21,3 +21,11 @@ management:
   info:
     env:
       enabled: true
+discodeit:
+  admin:
+    username: ${DISCODEIT_ADMIN_USERNAME:admin}
+    email: ${DISCODEIT_ADMIN_EMAIL:admin@discodeit.com}
+    password: ${DISCODEIT_ADMIN_PASSWORD:admin1234}
+
+jwt:
+  secret: ${JWT_SECRET:dev-only-secret-key-must-be-at-least-32-bytes-long}

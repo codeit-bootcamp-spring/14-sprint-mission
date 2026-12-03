@@ -80,7 +80,8 @@ public class GlobalExceptionHandler {
                  DUPLICATE_USER_STATUS,
                  DUPLICATE_READ_STATUS -> HttpStatus.CONFLICT;        // 409
             case PRIVATE_CHANNEL_UPDATE -> HttpStatus.FORBIDDEN;      // 403
-            case INVALID_CREDENTIALS -> HttpStatus.UNAUTHORIZED;      // 401
+            case INVALID_CREDENTIALS,
+                 INVALID_REFRESH_TOKEN-> HttpStatus.UNAUTHORIZED;      // 401
         };
     }
     @ExceptionHandler(AccessDeniedException.class)   // org.springframework.security.access.AccessDeniedException

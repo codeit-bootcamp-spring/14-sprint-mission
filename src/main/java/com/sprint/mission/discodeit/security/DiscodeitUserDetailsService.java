@@ -5,6 +5,7 @@ import com.sprint.mission.discodeit.entity.User;
 import com.sprint.mission.discodeit.entity.UserStatus;
 import com.sprint.mission.discodeit.repository.UserRepository;
 import com.sprint.mission.discodeit.repository.UserStatusRepository;
+import com.sprint.mission.discodeit.security.jwt.JwtRegistry;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -17,7 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class DiscodeitUserDetailsService implements UserDetailsService {
 
     private final UserRepository userRepository;
-    private final UserStatusRepository userStatusRepository;
+    private final JwtRegistry jwtRegistry;
 
     @Override
     @Transactional(readOnly = true)
@@ -25,9 +26,7 @@ public class DiscodeitUserDetailsService implements UserDetailsService {
         User user = userRepository.findByUsername(username)
             .orElseThrow(() -> new UsernameNotFoundException("사용자를 찾을 수 없습니다: " + username));
 
-        boolean online = userStatusRepository.findByUser_Id(user.getId())
-            .map(UserStatus::isOnline)
-            .orElse(false);
+        boolean online = jwtRegistry.hasActiveJwtInformationByUserId(user.getId());
 
         UserResponseDto userDto = UserResponseDto.from(user, online);
 
