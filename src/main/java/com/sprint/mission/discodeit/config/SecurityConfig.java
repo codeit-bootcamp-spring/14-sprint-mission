@@ -13,6 +13,7 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.security.core.session.SessionRegistryImpl;
+import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
@@ -40,7 +41,7 @@ public class SecurityConfig {
         LoginFailureHandler loginFailureHandler,
         CustomAuthenticationEntryPoint authenticationEntryPoint,
         CustomAccessDeniedHandler accessDeniedHandler,
-        SessionRegistry sessionRegistry) throws Exception {
+        SessionRegistry sessionRegistry, UserDetailsService userDetailsService) throws Exception {
         http
             .csrf(csrf -> csrf
                 .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
@@ -75,6 +76,11 @@ public class SecurityConfig {
                     .expiredSessionStrategy(event ->
                         event.getResponse().setStatus(HttpServletResponse.SC_UNAUTHORIZED))
                 )
+            )
+            .rememberMe(remember -> remember
+                .key("discodeit-remember-me-key")
+                .userDetailsService(userDetailsService)
+                .tokenValiditySeconds(60 * 60 * 24 * 14)
             );
         return http.build();
     }

@@ -44,9 +44,6 @@ public class User extends BaseUpdatableEntity {
     @OnDelete(action = OnDeleteAction.SET_NULL)
     private BinaryContent profile;
 
-    @OneToOne(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
-    private UserStatus userStatus;
-
     @Enumerated(EnumType.STRING)
     @Column(name = "role", nullable = false, length = 20)
     private Role role;
@@ -57,10 +54,6 @@ public class User extends BaseUpdatableEntity {
         this.email = email;
         this.password = password;
         this.role = Role.USER;
-    }
-
-    public void updateUserStatus(UserStatus userStatus) {
-        this.userStatus = userStatus;
     }
 
     public static User create(String userName, String email, String password) {

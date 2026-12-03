@@ -1,9 +1,10 @@
 package com.sprint.mission.discodeit.user.repository;
 
-import com.sprint.mission.discodeit.binaryContent.domain.BinaryContent;
-import com.sprint.mission.discodeit.user.domain.User;
-import com.sprint.mission.discodeit.user.domain.UserStatus;
-import com.sprint.mission.discodeit.common.RepositoryTestConfig;
+import static org.assertj.core.api.Assertions.*;
+
+import java.util.List;
+import java.util.Optional;
+
 import org.hibernate.Hibernate;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -17,10 +18,9 @@ import org.springframework.context.annotation.Import;
 import org.springframework.data.jpa.repository.config.EnableJpaAuditing;
 import org.springframework.test.context.ActiveProfiles;
 
-import java.util.List;
-import java.util.Optional;
-
-import static org.assertj.core.api.Assertions.assertThat;
+import com.sprint.mission.discodeit.binaryContent.domain.BinaryContent;
+import com.sprint.mission.discodeit.common.RepositoryTestConfig;
+import com.sprint.mission.discodeit.user.domain.User;
 
 @DataJpaTest
 @EnableJpaAuditing
@@ -49,7 +49,6 @@ class UserRepositoryTest {
         if (withProfile) {
             user.updateProfile(new BinaryContent("profile.png", 3L, "image/png"));
         }
-        user.updateUserStatus(UserStatus.create(user));
         return em.persist(user);
     }
 
@@ -115,8 +114,8 @@ class UserRepositoryTest {
     class FindAll {
 
         @Test
-        @DisplayName("성공 - 프로필과 사용자 상태를 한 번에 함께 조회한다")
-        void findAll_fetchesProfileAndStatus() {
+        @DisplayName("성공 - 프로필을 한 번에 함께 조회한다")
+        void findAll_fetchesProfile() {
             saveUser("kim", "kim@test.com", true);
             saveUser("lee", "lee@test.com", false);
             em.flush();
@@ -127,7 +126,6 @@ class UserRepositoryTest {
             assertThat(result).hasSize(2);
             User kim = result.stream().filter(u -> u.getUserName().equals("kim")).findFirst().orElseThrow();
             assertThat(Hibernate.isInitialized(kim.getProfile())).isTrue();
-            assertThat(Hibernate.isInitialized(kim.getUserStatus())).isTrue();
             assertThat(kim.getProfile().getFileName()).isEqualTo("profile.png");
         }
 

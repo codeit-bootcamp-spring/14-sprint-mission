@@ -1,11 +1,10 @@
 package com.sprint.mission.discodeit.message.repository;
 
-import com.sprint.mission.discodeit.channel.domain.Channel;
-import com.sprint.mission.discodeit.channel.domain.ChannelType;
-import com.sprint.mission.discodeit.message.domain.Message;
-import com.sprint.mission.discodeit.user.domain.User;
-import com.sprint.mission.discodeit.user.domain.UserStatus;
-import com.sprint.mission.discodeit.common.RepositoryTestConfig;
+import static org.assertj.core.api.Assertions.*;
+
+import java.time.Instant;
+import java.util.UUID;
+
 import org.hibernate.Hibernate;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -15,18 +14,19 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
+import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
 import org.springframework.data.domain.Sort;
-import org.springframework.context.annotation.Import;
 import org.springframework.data.jpa.repository.config.EnableJpaAuditing;
 import org.springframework.test.context.ActiveProfiles;
 
-import java.time.Instant;
-import java.util.UUID;
-
-import static org.assertj.core.api.Assertions.assertThat;
+import com.sprint.mission.discodeit.channel.domain.Channel;
+import com.sprint.mission.discodeit.channel.domain.ChannelType;
+import com.sprint.mission.discodeit.common.RepositoryTestConfig;
+import com.sprint.mission.discodeit.message.domain.Message;
+import com.sprint.mission.discodeit.user.domain.User;
 
 @DataJpaTest
 @EnableJpaAuditing
@@ -53,7 +53,6 @@ class MessageRepositoryTest {
     @BeforeEach
     void setUp() {
         author = User.create("kim", "kim@test.com", "password1234");
-        author.updateUserStatus(UserStatus.create(author));
         em.persist(author);
         channel = em.persist(new Channel(ChannelType.PUBLIC, "일반", null));
     }
@@ -66,10 +65,10 @@ class MessageRepositoryTest {
         Message message = em.persist(Message.create(null, content, channel, author));
         em.flush();
         em.getEntityManager()
-                .createNativeQuery("update messages set created_at = ? where id = ?")
-                .setParameter(1, createdAt)
-                .setParameter(2, message.getId())
-                .executeUpdate();
+            .createNativeQuery("update messages set created_at = ? where id = ?")
+            .setParameter(1, createdAt)
+            .setParameter(2, message.getId())
+            .executeUpdate();
         return message;
     }
 
@@ -91,7 +90,7 @@ class MessageRepositoryTest {
 
             // then
             assertThat(result.getContent()).extracting(Message::getContent)
-                    .containsExactly("세번째", "두번째");
+                .containsExactly("세번째", "두번째");
             assertThat(result.hasNext()).isTrue();
             // @EntityGraph로 작성자를 함께 조회했는지
             assertThat(Hibernate.isInitialized(result.getContent().get(0).getAuthor())).isTrue();
@@ -140,11 +139,11 @@ class MessageRepositoryTest {
 
             // when
             Slice<Message> result = messageRepository
-                    .findAllByChannelIdAndCreatedAtLessThan(channel.getId(), T3, firstTwo);
+                .findAllByChannelIdAndCreatedAtLessThan(channel.getId(), T3, firstTwo);
 
             // then
             assertThat(result.getContent()).extracting(Message::getContent)
-                    .containsExactly("두번째", "첫번째");
+                .containsExactly("두번째", "첫번째");
             assertThat(result.hasNext()).isFalse();
         }
 
@@ -157,7 +156,7 @@ class MessageRepositoryTest {
 
             // when
             Slice<Message> result = messageRepository
-                    .findAllByChannelIdAndCreatedAtLessThan(channel.getId(), T1, firstTwo);
+                .findAllByChannelIdAndCreatedAtLessThan(channel.getId(), T1, firstTwo);
 
             // then
             assertThat(result.getContent()).isEmpty();

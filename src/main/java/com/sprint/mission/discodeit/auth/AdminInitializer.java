@@ -8,7 +8,6 @@ import org.springframework.stereotype.Component;
 
 import com.sprint.mission.discodeit.user.domain.Role;
 import com.sprint.mission.discodeit.user.domain.User;
-import com.sprint.mission.discodeit.user.domain.UserStatus;
 import com.sprint.mission.discodeit.user.repository.UserRepository;
 
 import lombok.RequiredArgsConstructor;
@@ -40,9 +39,6 @@ public class AdminInitializer implements ApplicationRunner {
 
         User admin = User.create(username, email, passwordEncoder.encode(password));
         admin.updateRole(Role.ADMIN);
-
-        UserStatus userStatus = UserStatus.create(admin);
-        admin.updateUserStatus(userStatus);
 
         userRepository.save(admin);
         log.info("어드민 계정 초기화 완료 - username = {}", username);

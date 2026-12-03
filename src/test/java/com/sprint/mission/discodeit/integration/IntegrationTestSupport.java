@@ -1,6 +1,9 @@
 package com.sprint.mission.discodeit.integration;
 
 import com.jayway.jsonpath.JsonPath;
+import com.sprint.mission.discodeit.auth.security.DiscodeitUserDetails;
+import com.sprint.mission.discodeit.user.domain.Role;
+import com.sprint.mission.discodeit.user.dto.UserDto;
 import com.sprint.mission.discodeit.user.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,12 +16,14 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -61,6 +66,15 @@ abstract class IntegrationTestSupport {
     protected UUID idOf(MvcResult result) throws Exception {
         String body = result.getResponse().getContentAsString(StandardCharsets.UTF_8);
         return UUID.fromString(JsonPath.read(body, "$.id"));
+    }
+
+    /**
+     * 실제 로그인과 같은 형태(DiscodeitUserDetails)의 인증 정보로 요청한다.
+     * "본인만 수정/삭제" 같은 @PreAuthorize가 principal.userDto.id를 보기 때문에 필요하다.
+     */
+    protected RequestPostProcessor loginAs(UUID userId, String username) {
+        UserDto userDto = new UserDto(userId, username, username + "@test.com", null, true, Role.USER);
+        return user(new DiscodeitUserDetails(userDto, "password1234"));
     }
 
     // ===== 다른 API 테스트의 사전 데이터를 실제 API로 만든다 =====

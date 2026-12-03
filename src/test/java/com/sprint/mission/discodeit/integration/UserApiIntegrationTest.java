@@ -41,7 +41,8 @@ class UserApiIntegrationTest extends IntegrationTestSupport {
                     .andExpect(status().isCreated())
                     .andExpect(jsonPath("$.username").value("kim"))
                     .andExpect(jsonPath("$.profile.fileName").value("profile.png"))
-                    .andExpect(jsonPath("$.online").value(true))
+                    // 가입만 하고 로그인하지 않았으므로(세션 없음) 오프라인이다
+                    .andExpect(jsonPath("$.online").value(false))
                     .andExpect(jsonPath("$.password").doesNotExist());
 
             assertThat(userRepository.findByUserName("kim")).isPresent();
@@ -89,7 +90,8 @@ class UserApiIntegrationTest extends IntegrationTestSupport {
                             .file(jsonPart("userUpdateRequest", """
                                     {"newUsername": "newKim"}
                                     """))
-                            .with(csrf()))
+                            .with(csrf())
+                            .with(loginAs(userId, "kim")))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.username").value("newKim"))
                     .andExpect(jsonPath("$.email").value("kim@test.com"));
@@ -98,13 +100,34 @@ class UserApiIntegrationTest extends IntegrationTestSupport {
         }
 
         @Test
+        @DisplayName("실패 - 다른 사용자의 정보는 수정할 수 없다 (403)")
+        void update_otherUser_fail() throws Exception {
+            UUID kimId = createUser("kim");
+            UUID leeId = createUser("lee");
+
+            mockMvc.perform(multipart(HttpMethod.PATCH, "/api/users/{userId}", kimId)
+                            .file(jsonPart("userUpdateRequest", """
+                                    {"newUsername": "hacked"}
+                                    """))
+                            .with(csrf())
+                            .with(loginAs(leeId, "lee")))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
+
+            assertThat(userRepository.findById(kimId).orElseThrow().getUserName()).isEqualTo("kim");
+        }
+
+        @Test
         @DisplayName("실패 - 없는 사용자면 404")
         void update_notFound_fail() throws Exception {
-            mockMvc.perform(multipart(HttpMethod.PATCH, "/api/users/{userId}", UUID.randomUUID())
+            UUID deletedUserId = UUID.randomUUID();
+
+            mockMvc.perform(multipart(HttpMethod.PATCH, "/api/users/{userId}", deletedUserId)
                             .file(jsonPart("userUpdateRequest", """
                                     {"newUsername": "newKim"}
                                     """))
-                            .with(csrf()))
+                            .with(csrf())
+                            .with(loginAs(deletedUserId, "ghost")))
                     .andExpect(status().isNotFound())
                     .andExpect(jsonPath("$.code").value("USER_NOT_FOUND"));
         }
@@ -119,16 +142,37 @@ class UserApiIntegrationTest extends IntegrationTestSupport {
         void delete_success() throws Exception {
             UUID userId = createUser("kim");
 
-            mockMvc.perform(delete("/api/users/{userId}", userId).with(csrf()))
+            mockMvc.perform(delete("/api/users/{userId}", userId)
+                            .with(csrf())
+                            .with(loginAs(userId, "kim")))
                     .andExpect(status().isOk());
 
             assertThat(userRepository.findById(userId)).isEmpty();
         }
 
         @Test
+        @DisplayName("실패 - 다른 사용자는 삭제할 수 없다 (403)")
+        void delete_otherUser_fail() throws Exception {
+            UUID kimId = createUser("kim");
+            UUID leeId = createUser("lee");
+
+            mockMvc.perform(delete("/api/users/{userId}", kimId)
+                            .with(csrf())
+                            .with(loginAs(leeId, "lee")))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
+
+            assertThat(userRepository.findById(kimId)).isPresent();
+        }
+
+        @Test
         @DisplayName("실패 - 없는 사용자면 404")
         void delete_notFound_fail() throws Exception {
-            mockMvc.perform(delete("/api/users/{userId}", UUID.randomUUID()).with(csrf()))
+            UUID deletedUserId = UUID.randomUUID();
+
+            mockMvc.perform(delete("/api/users/{userId}", deletedUserId)
+                            .with(csrf())
+                            .with(loginAs(deletedUserId, "ghost")))
                     .andExpect(status().isNotFound())
                     .andExpect(jsonPath("$.exceptionType").value("UserNotFoundException"));
         }

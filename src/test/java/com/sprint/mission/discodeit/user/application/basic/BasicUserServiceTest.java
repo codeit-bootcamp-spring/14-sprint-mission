@@ -1,19 +1,13 @@
 package com.sprint.mission.discodeit.user.application.basic;
 
-import com.sprint.mission.discodeit.binaryContent.domain.BinaryContent;
-import com.sprint.mission.discodeit.binaryContent.repository.BinaryContentRepository;
-import com.sprint.mission.discodeit.binaryContent.storage.BinaryContentStorage;
-import com.sprint.mission.discodeit.common.exception.DuplicateEmailException;
-import com.sprint.mission.discodeit.common.exception.DuplicateUsernameException;
-import com.sprint.mission.discodeit.common.exception.UserNotFoundException;
-import com.sprint.mission.discodeit.user.domain.User;
-import com.sprint.mission.discodeit.user.domain.Role;
-import com.sprint.mission.discodeit.user.dto.UserCreateRequestDto;
-import com.sprint.mission.discodeit.user.dto.UserDto;
-import com.sprint.mission.discodeit.user.dto.UserUpdateRequestDto;
-import com.sprint.mission.discodeit.user.mapper.UserMapper;
-import com.sprint.mission.discodeit.user.repository.UserRepository;
-import com.sprint.mission.discodeit.user.repository.UserStatusRepository;
+import static org.assertj.core.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.BDDMockito.*;
+import static org.mockito.Mockito.*;
+
+import java.util.Optional;
+import java.util.UUID;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -26,24 +20,25 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
 
-import java.util.Optional;
-import java.util.UUID;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.BDDMockito.given;
-import static org.mockito.BDDMockito.then;
-import static org.mockito.Mockito.never;
+import com.sprint.mission.discodeit.binaryContent.domain.BinaryContent;
+import com.sprint.mission.discodeit.binaryContent.repository.BinaryContentRepository;
+import com.sprint.mission.discodeit.binaryContent.storage.BinaryContentStorage;
+import com.sprint.mission.discodeit.common.exception.DuplicateEmailException;
+import com.sprint.mission.discodeit.common.exception.DuplicateUsernameException;
+import com.sprint.mission.discodeit.common.exception.UserNotFoundException;
+import com.sprint.mission.discodeit.user.domain.Role;
+import com.sprint.mission.discodeit.user.domain.User;
+import com.sprint.mission.discodeit.user.dto.UserCreateRequestDto;
+import com.sprint.mission.discodeit.user.dto.UserDto;
+import com.sprint.mission.discodeit.user.dto.UserUpdateRequestDto;
+import com.sprint.mission.discodeit.user.mapper.UserMapper;
+import com.sprint.mission.discodeit.user.repository.UserRepository;
 
 @ExtendWith(MockitoExtension.class)
 class BasicUserServiceTest {
 
     @Mock
     private UserRepository userRepository;
-    @Mock
-    private UserStatusRepository userStatusRepository;
     @Mock
     private BinaryContentRepository binaryContentRepository;
     @Mock
@@ -97,20 +92,20 @@ class BasicUserServiceTest {
             // given
             UserCreateRequestDto request = new UserCreateRequestDto("kim", "kim@test.com", "password1234");
             MockMultipartFile profile = new MockMultipartFile(
-                    "profile", "profile.png", "image/png", new byte[]{1, 2, 3});
+                "profile", "profile.png", "image/png", new byte[] {1, 2, 3});
 
             given(userRepository.findByUserName("kim")).willReturn(Optional.empty());
             given(userRepository.findByEmail("kim@test.com")).willReturn(Optional.empty());
             given(passwordEncoder.encode("password1234")).willReturn(ENCODED_PASSWORD);
             given(userMapper.toDto(any(User.class)))
-                    .willReturn(new UserDto(UUID.randomUUID(), "kim", "kim@test.com", null, true, Role.USER));
+                .willReturn(new UserDto(UUID.randomUUID(), "kim", "kim@test.com", null, true, Role.USER));
 
             // when
             userService.create(request, profile);
 
             // then
             then(binaryContentRepository).should().save(any(BinaryContent.class));
-            then(binaryContentStorage).should().put(any(), eq(new byte[]{1, 2, 3}));
+            then(binaryContentStorage).should().put(any(), eq(new byte[] {1, 2, 3}));
             then(userRepository).should().save(any(User.class));
         }
 
@@ -120,11 +115,11 @@ class BasicUserServiceTest {
             // given
             UserCreateRequestDto request = new UserCreateRequestDto("kim", "kim@test.com", "password1234");
             given(userRepository.findByUserName("kim"))
-                    .willReturn(Optional.of(createUser(UUID.randomUUID(), "kim", "other@test.com")));
+                .willReturn(Optional.of(createUser(UUID.randomUUID(), "kim", "other@test.com")));
 
             // when & then
             assertThatThrownBy(() -> userService.create(request, null))
-                    .isInstanceOf(DuplicateUsernameException.class);
+                .isInstanceOf(DuplicateUsernameException.class);
             then(userRepository).should(never()).save(any());
         }
 
@@ -135,11 +130,11 @@ class BasicUserServiceTest {
             UserCreateRequestDto request = new UserCreateRequestDto("kim", "kim@test.com", "password1234");
             given(userRepository.findByUserName("kim")).willReturn(Optional.empty());
             given(userRepository.findByEmail("kim@test.com"))
-                    .willReturn(Optional.of(createUser(UUID.randomUUID(), "lee", "kim@test.com")));
+                .willReturn(Optional.of(createUser(UUID.randomUUID(), "lee", "kim@test.com")));
 
             // when & then
             assertThatThrownBy(() -> userService.create(request, null))
-                    .isInstanceOf(DuplicateEmailException.class);
+                .isInstanceOf(DuplicateEmailException.class);
             then(userRepository).should(never()).save(any());
         }
     }
@@ -198,7 +193,7 @@ class BasicUserServiceTest {
 
             // when & then
             assertThatThrownBy(() -> userService.update(userId, request, null))
-                    .isInstanceOf(UserNotFoundException.class);
+                .isInstanceOf(UserNotFoundException.class);
             then(userMapper).shouldHaveNoInteractions();
         }
     }
@@ -213,7 +208,7 @@ class BasicUserServiceTest {
             // given
             UUID userId = UUID.randomUUID();
             given(userRepository.findById(userId))
-                    .willReturn(Optional.of(createUser(userId, "kim", "kim@test.com")));
+                .willReturn(Optional.of(createUser(userId, "kim", "kim@test.com")));
 
             // when
             userService.delete(userId);
@@ -231,7 +226,7 @@ class BasicUserServiceTest {
 
             // when & then
             assertThatThrownBy(() -> userService.delete(userId))
-                    .isInstanceOf(UserNotFoundException.class);
+                .isInstanceOf(UserNotFoundException.class);
             then(userRepository).should(never()).deleteById(any());
         }
     }

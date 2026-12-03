@@ -23,14 +23,12 @@ import com.sprint.mission.discodeit.common.exception.DuplicateUsernameException;
 import com.sprint.mission.discodeit.common.exception.UserNotFoundException;
 import com.sprint.mission.discodeit.user.application.UserService;
 import com.sprint.mission.discodeit.user.domain.User;
-import com.sprint.mission.discodeit.user.domain.UserStatus;
 import com.sprint.mission.discodeit.user.dto.UserCreateRequestDto;
 import com.sprint.mission.discodeit.user.dto.UserDto;
 import com.sprint.mission.discodeit.user.dto.UserRoleUpdateRequest;
 import com.sprint.mission.discodeit.user.dto.UserUpdateRequestDto;
 import com.sprint.mission.discodeit.user.mapper.UserMapper;
 import com.sprint.mission.discodeit.user.repository.UserRepository;
-import com.sprint.mission.discodeit.user.repository.UserStatusRepository;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -41,7 +39,6 @@ import lombok.extern.slf4j.Slf4j;
 public class BasicUserService implements UserService {
 
     private final UserRepository userRepository;
-    private final UserStatusRepository userStatusRepository;
     private final BinaryContentRepository binaryContentRepository;
     private final BinaryContentStorage binaryContentStorage;
     private final UserMapper userMapper;
@@ -80,8 +77,6 @@ public class BasicUserService implements UserService {
             user.updateProfile(binaryContent);
 
         }
-        UserStatus userStatus = UserStatus.create(user);
-        user.updateUserStatus(userStatus);
 
         userRepository.save(user);  // 영속성 전이로 자식까지 넣음
 
@@ -120,6 +115,7 @@ public class BasicUserService implements UserService {
 
     @Override
     @Transactional
+    @PreAuthorize("#id == principal.userDto.id")
     public UserDto update(UUID id, UserUpdateRequestDto userUpdateRequestDto, MultipartFile profile) {
         User user = userCheck(id);
         // 사진이 있으면
@@ -166,6 +162,7 @@ public class BasicUserService implements UserService {
 
     @Override
     @Transactional
+    @PreAuthorize("#id == principal.userDto.id")
     public void delete(UUID id) {
         User user = userCheck(id);
         // 프로필 삭제

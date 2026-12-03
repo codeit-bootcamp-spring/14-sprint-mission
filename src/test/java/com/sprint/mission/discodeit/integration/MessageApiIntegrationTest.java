@@ -93,14 +93,16 @@ class MessageApiIntegrationTest extends IntegrationTestSupport {
         @Test
         @DisplayName("성공 - 내용이 바뀌고 DB에 반영된다")
         void update_success() throws Exception {
-            UUID messageId = createMessage(createPublicChannel("일반"), createUser("kim"), "원래 내용");
+            UUID authorId = createUser("kim");
+            UUID messageId = createMessage(createPublicChannel("일반"), authorId, "원래 내용");
 
             mockMvc.perform(patch("/api/messages/{messageId}", messageId)
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("""
                                     {"newContent": "수정된 내용"}
                                     """)
-                            .with(csrf()))
+                            .with(csrf())
+                            .with(loginAs(authorId, "kim")))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.content").value("수정된 내용"));
 
@@ -108,16 +110,37 @@ class MessageApiIntegrationTest extends IntegrationTestSupport {
         }
 
         @Test
-        @DisplayName("실패 - 없는 메시지면 404")
+        @DisplayName("실패 - 작성자가 아니면 수정할 수 없다 (403)")
+        void update_notAuthor_fail() throws Exception {
+            UUID authorId = createUser("kim");
+            UUID otherId = createUser("lee");
+            UUID messageId = createMessage(createPublicChannel("일반"), authorId, "원래 내용");
+
+            mockMvc.perform(patch("/api/messages/{messageId}", messageId)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {"newContent": "남이 고친 내용"}
+                                    """)
+                            .with(csrf())
+                            .with(loginAs(otherId, "lee")))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
+
+            assertThat(messageRepository.findById(messageId).orElseThrow().getContent()).isEqualTo("원래 내용");
+        }
+
+        @Test
+        @DisplayName("실패 - 없는 메시지면 403 (작성자 확인에서 먼저 걸린다)")
         void update_notFound_fail() throws Exception {
             mockMvc.perform(patch("/api/messages/{messageId}", UUID.randomUUID())
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("""
                                     {"newContent": "수정된 내용"}
                                     """)
-                            .with(csrf()))
-                    .andExpect(status().isNotFound())
-                    .andExpect(jsonPath("$.code").value("MESSAGE_NOT_FOUND"));
+                            .with(csrf())
+                            .with(loginAs(createUser("kim"), "kim")))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
         }
     }
 
@@ -128,20 +151,41 @@ class MessageApiIntegrationTest extends IntegrationTestSupport {
         @Test
         @DisplayName("성공 - 삭제 후 DB에서 사라진다")
         void delete_success() throws Exception {
-            UUID messageId = createMessage(createPublicChannel("일반"), createUser("kim"), "지울 메시지");
+            UUID authorId = createUser("kim");
+            UUID messageId = createMessage(createPublicChannel("일반"), authorId, "지울 메시지");
 
-            mockMvc.perform(delete("/api/messages/{messageId}", messageId).with(csrf()))
+            mockMvc.perform(delete("/api/messages/{messageId}", messageId)
+                            .with(csrf())
+                            .with(loginAs(authorId, "kim")))
                     .andExpect(status().isOk());
 
             assertThat(messageRepository.findById(messageId)).isEmpty();
         }
 
         @Test
-        @DisplayName("실패 - 없는 메시지면 404")
+        @DisplayName("실패 - 작성자가 아니면 삭제할 수 없다 (403)")
+        void delete_notAuthor_fail() throws Exception {
+            UUID authorId = createUser("kim");
+            UUID otherId = createUser("lee");
+            UUID messageId = createMessage(createPublicChannel("일반"), authorId, "지울 메시지");
+
+            mockMvc.perform(delete("/api/messages/{messageId}", messageId)
+                            .with(csrf())
+                            .with(loginAs(otherId, "lee")))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
+
+            assertThat(messageRepository.findById(messageId)).isPresent();
+        }
+
+        @Test
+        @DisplayName("실패 - 없는 메시지면 403 (작성자 확인에서 먼저 걸린다)")
         void delete_notFound_fail() throws Exception {
-            mockMvc.perform(delete("/api/messages/{messageId}", UUID.randomUUID()).with(csrf()))
-                    .andExpect(status().isNotFound())
-                    .andExpect(jsonPath("$.exceptionType").value("MessageNotFoundException"));
+            mockMvc.perform(delete("/api/messages/{messageId}", UUID.randomUUID())
+                            .with(csrf())
+                            .with(loginAs(createUser("kim"), "kim")))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
         }
     }
 

@@ -1,38 +1,41 @@
 package com.sprint.mission.discodeit.message.application.basic;
 
-import com.sprint.mission.discodeit.binaryContent.domain.BinaryContent;
-import com.sprint.mission.discodeit.binaryContent.storage.BinaryContentStorage;
-import com.sprint.mission.discodeit.channel.domain.Channel;
-import com.sprint.mission.discodeit.common.dto.PageResponse;
-import com.sprint.mission.discodeit.common.mapper.PageResponseMapper;
-import com.sprint.mission.discodeit.message.mapper.MessageMapper;
-import com.sprint.mission.discodeit.message.dto.MessageCreateRequestDto;
-import com.sprint.mission.discodeit.message.dto.MessageDto;
-import com.sprint.mission.discodeit.message.domain.Message;
-import com.sprint.mission.discodeit.common.exception.UserNotFoundException;
-import com.sprint.mission.discodeit.common.exception.ChannelNotFoundException;
-import com.sprint.mission.discodeit.common.exception.MessageNotFoundException;
-import com.sprint.mission.discodeit.binaryContent.repository.BinaryContentRepository;
-import com.sprint.mission.discodeit.channel.repository.ChannelRepository;
-import com.sprint.mission.discodeit.message.dto.MessageUpdateRequestDto;
-import com.sprint.mission.discodeit.message.repository.MessageRepository;
-import com.sprint.mission.discodeit.user.domain.User;
-import com.sprint.mission.discodeit.user.repository.UserRepository;
-import com.sprint.mission.discodeit.message.application.MessageService;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Slice;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.multipart.MultipartFile;
-
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Slice;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+
+import com.sprint.mission.discodeit.binaryContent.domain.BinaryContent;
+import com.sprint.mission.discodeit.binaryContent.repository.BinaryContentRepository;
+import com.sprint.mission.discodeit.binaryContent.storage.BinaryContentStorage;
+import com.sprint.mission.discodeit.channel.domain.Channel;
+import com.sprint.mission.discodeit.channel.repository.ChannelRepository;
+import com.sprint.mission.discodeit.common.dto.PageResponse;
+import com.sprint.mission.discodeit.common.exception.ChannelNotFoundException;
+import com.sprint.mission.discodeit.common.exception.MessageNotFoundException;
+import com.sprint.mission.discodeit.common.exception.UserNotFoundException;
+import com.sprint.mission.discodeit.common.mapper.PageResponseMapper;
+import com.sprint.mission.discodeit.message.application.MessageService;
+import com.sprint.mission.discodeit.message.domain.Message;
+import com.sprint.mission.discodeit.message.dto.MessageCreateRequestDto;
+import com.sprint.mission.discodeit.message.dto.MessageDto;
+import com.sprint.mission.discodeit.message.dto.MessageUpdateRequestDto;
+import com.sprint.mission.discodeit.message.mapper.MessageMapper;
+import com.sprint.mission.discodeit.message.repository.MessageRepository;
+import com.sprint.mission.discodeit.user.domain.User;
+import com.sprint.mission.discodeit.user.repository.UserRepository;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 @Service
@@ -46,7 +49,6 @@ public class BasicMessageService implements MessageService {
     private final BinaryContentStorage binaryContentStorage;
     private final MessageMapper messageMapper;
     private final PageResponseMapper pageResponseMapper;
-
 
     @Override
     @Transactional
@@ -67,7 +69,7 @@ public class BasicMessageService implements MessageService {
             for (MultipartFile file : attachments) {
 
                 BinaryContent binaryContent = new BinaryContent(file.getOriginalFilename(), file.getSize(),
-                        file.getContentType());
+                    file.getContentType());
                 binaryContentRepository.save(binaryContent);
                 try {
                     binaryContentStorage.put(binaryContent.getId(), file.getBytes());
@@ -82,7 +84,7 @@ public class BasicMessageService implements MessageService {
         Message message = Message.create(attachmentList, request.content(), channel, author);
         messageRepository.save(message);
         log.info("메시지 생성 성공 - messageId = {}, channelId = {}, attachments = {}",
-                message.getId(), channel.getId(), attachmentList.size());
+            message.getId(), channel.getId(), attachmentList.size());
         return messageMapper.toDto(message);
     }
 
@@ -96,10 +98,11 @@ public class BasicMessageService implements MessageService {
 
     @Override
     @Transactional
+    @PreAuthorize("@messageRepository.existsByIdAndAuthorId(#id, principal.userDto.id)")
     public MessageDto update(UUID id, MessageUpdateRequestDto request) {
         Message message = check(id);
         message.update(request.newContent());
-//        messageRepository.save(message);  // 변경 감지
+        //        messageRepository.save(message);  // 변경 감지
 
         log.info("메시지 수정 성공 - messageId = {}", id);
         return messageMapper.toDto(message);
@@ -107,16 +110,16 @@ public class BasicMessageService implements MessageService {
 
     @Override
     @Transactional
+    @PreAuthorize("@messageRepository.existsByIdAndAuthorId(#id, principal.userDto.id)")
     public void delete(UUID id) {
         Message message = check(id);
 
         List<BinaryContent> attachments = message.getAttachments();
 
-//        for (BinaryContent attachment : attachments) {
-//            binaryContentRepository.deleteById(attachment.getId());
-//        }
+        //        for (BinaryContent attachment : attachments) {
+        //            binaryContentRepository.deleteById(attachment.getId());
+        //        }
         // 안해도 삭제됨
-
 
         int attachmentCount = attachments.size();
         messageRepository.deleteById(id);
@@ -128,18 +131,17 @@ public class BasicMessageService implements MessageService {
     @Transactional(readOnly = true)
     public PageResponse<MessageDto> findAllByChannelId(UUID channelId, Instant cursor, Pageable pageable) {
         Slice<Message> messages = (cursor == null)
-                ? messageRepository.findAllByChannelId(channelId, pageable)
-                : messageRepository.findAllByChannelIdAndCreatedAtLessThan(channelId, cursor, pageable);
+            ? messageRepository.findAllByChannelId(channelId, pageable)
+            : messageRepository.findAllByChannelIdAndCreatedAtLessThan(channelId, cursor, pageable);
 
         Slice<MessageDto> slice = messages.map(messageMapper::toDto);
 
         List<MessageDto> content = slice.getContent();
         Instant nextCursor = content.isEmpty() ? null : content.get(content.size() - 1).createdAt();
         log.debug("채널별 메시지 목록 조회 성공 - channelId = {}, count = {}, hasNext = {}",
-                channelId, content.size(), slice.hasNext());
+            channelId, content.size(), slice.hasNext());
         return pageResponseMapper.fromSlice(slice, nextCursor);
     }
-
 
     private Message check(UUID id) {
 
