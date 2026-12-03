@@ -1,8 +1,11 @@
 package com.sprint.mission.discodeit.core.application.user.service;
 
 import com.sprint.mission.discodeit.core.application.binarycontent.port.in.dto.request.CreateBinaryContentCommand;
+import com.sprint.mission.discodeit.core.application.user.port.in.RefreshTokenUseCase;
 import com.sprint.mission.discodeit.core.application.user.port.in.UserUseCase;
+import com.sprint.mission.discodeit.core.application.user.port.in.dto.response.JwtResult;
 import com.sprint.mission.discodeit.core.application.user.port.in.dto.response.UserResult;
+import com.sprint.mission.discodeit.core.application.user.port.out.AuthenticationTokenPort;
 import com.sprint.mission.discodeit.core.application.user.port.out.UserPort;
 import com.sprint.mission.discodeit.core.application.user.port.out.UserSessionPort;
 import com.sprint.mission.discodeit.core.common.annotation.ApplicationService;
@@ -16,23 +19,25 @@ import com.sprint.mission.discodeit.core.domain.user.UserExceptionType;
 import com.sprint.mission.discodeit.core.application.binarycontent.port.out.BinaryContentStoragePort;
 import jakarta.annotation.Nullable;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
 
+@Slf4j
 @ApplicationService
 @RequiredArgsConstructor
-public class UserApplication implements UserUseCase {
+public class UserApplication implements UserUseCase, RefreshTokenUseCase {
     private final UserPort users;
     private final ReadStatusPort readStatuses;
     private final BinaryContentStoragePort binaryContentStoragePort;
     private final UserSessionPort userSessions;
+    private final AuthenticationTokenPort authenticationTokenPort;
 
     private final PasswordEncoder passwordEncoder;
 
-    @MutationLog
     @Transactional
     public UserResult createAccount(
             String username,
@@ -49,6 +54,8 @@ public class UserApplication implements UserUseCase {
         User createdUser = users.save(User.createUser(username, email, encodedPassword, createdProfile));
         saveCreatedProfile(createProfileCommand, createdProfile);
         boolean isOnline = userSessions.isOnline(createdUser.getId());
+
+        log.info("[UserApplication.createAccount]: userId={}", createdUser.getId());
         return UserResult.from(createdUser, isOnline);
     }
 
@@ -77,7 +84,6 @@ public class UserApplication implements UserUseCase {
     }
 
     @PreAuthorize("principal.userId == #id")
-    @MutationLog
     @Transactional
     public UserResult patchUserInfo(UUID id,
                               @Nullable String username, @Nullable String email, @Nullable String password,
@@ -97,6 +103,7 @@ public class UserApplication implements UserUseCase {
 
         saveCreatedProfile(createProfileCommand, createdProfile);
         boolean isOnline = userSessions.isOnline(updated.getId());
+        log.info("[UserApplication.patchUserInfo]: userId={}", updated.getId());
         return UserResult.from(updated, isOnline);
     }
 
@@ -109,6 +116,7 @@ public class UserApplication implements UserUseCase {
         }
         readStatuses.deleteAllByUserId(id);
         users.deleteById(id);
+        userSessions.expireSessions(id);
     }
 
     private @Nullable BinaryContent createProfile(CreateBinaryContentCommand profileCreateCommand) {
@@ -147,5 +155,10 @@ public class UserApplication implements UserUseCase {
         String encodedPassword = passwordEncoder.encode(password);
         User admin = User.createAdmin(username, email, encodedPassword);
         users.save(admin);
+    }
+
+    @Override
+    public JwtResult refreshToken(String refreshToken) {
+        return JwtResult.of(authenticationTokenPort.refresh(refreshToken));
     }
 }

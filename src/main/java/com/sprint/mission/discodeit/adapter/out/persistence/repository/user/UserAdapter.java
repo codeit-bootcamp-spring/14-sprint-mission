@@ -1,7 +1,6 @@
 package com.sprint.mission.discodeit.adapter.out.persistence.repository.user;
 
 import com.sprint.mission.discodeit.core.application.user.port.out.UserPort;
-import com.sprint.mission.discodeit.core.common.persistence.NotFoundException;
 import com.sprint.mission.discodeit.core.domain.user.Role;
 import com.sprint.mission.discodeit.core.domain.user.User;
 import lombok.RequiredArgsConstructor;
@@ -22,10 +21,8 @@ public class UserAdapter implements UserPort {
     }
 
     @Override
-    public User get(String username) {
-        String errorMessage = String.format("User by username %s not found", username);
-        return repository.findByUsername(username)
-                .orElseThrow(() -> new NotFoundException(errorMessage));
+    public Optional<User> findByUsername(String username) {
+        return repository.findByUsername(username);
     }
 
     @Override

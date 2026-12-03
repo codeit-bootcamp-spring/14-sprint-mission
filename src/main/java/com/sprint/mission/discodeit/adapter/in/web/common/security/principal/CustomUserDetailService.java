@@ -1,4 +1,4 @@
-package com.sprint.mission.discodeit.adapter.in.web.common.security;
+package com.sprint.mission.discodeit.adapter.in.web.common.security.principal;
 
 import com.sprint.mission.discodeit.core.application.user.port.in.UserAuthenticationUseCase;
 import com.sprint.mission.discodeit.core.application.user.port.in.dto.response.UserAuthenticationResult;
@@ -18,7 +18,8 @@ public class CustomUserDetailService implements UserDetailsService {
     @Override
     @NullMarked
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
-        UserAuthenticationResult result = useCase.getUserForAuthentication(username);
+        UserAuthenticationResult result = useCase.findUserForAuthentication(username)
+                .orElseThrow(() -> new UsernameNotFoundException("인증 실패"));
         return new CustomUserDetails(result.user(), result.passwordHash());
     }
 }

@@ -56,6 +56,7 @@ public class ChannelApplication implements ChannelUseCase {
 
     @Override
     @Transactional
+    @PreAuthorize("hasRole('USER')")
     public List<ChannelResult> getAllChannelsByUserId(UUID userId) {
         List<Channel> accessibleChannels = channels.findAccessibleByUserId(userId);
         List<UUID> channelIds = accessibleChannels.stream()

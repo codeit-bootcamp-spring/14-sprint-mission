@@ -6,9 +6,10 @@ import com.sprint.mission.discodeit.core.application.user.port.in.dto.response.U
 import com.sprint.mission.discodeit.core.application.user.port.out.UserPort;
 import com.sprint.mission.discodeit.core.application.user.port.out.UserSessionPort;
 import com.sprint.mission.discodeit.core.common.annotation.ApplicationService;
-import com.sprint.mission.discodeit.core.domain.user.User;
 import lombok.RequiredArgsConstructor;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Optional;
 
 @ApplicationService
 @RequiredArgsConstructor
@@ -18,9 +19,11 @@ public class UserAuthenticationApplication implements UserAuthenticationUseCase 
 
     @Override
     @Transactional(readOnly = true)
-    public UserAuthenticationResult getUserForAuthentication(String username) {
-        User foundUser = users.get(username);
-        boolean isOnline = userSessions.isOnline(foundUser.getId());
-        return new UserAuthenticationResult(UserResult.from(foundUser, isOnline), foundUser.getPassword());
+    public Optional<UserAuthenticationResult> findUserForAuthentication(String username) {
+        return users.findByUsername(username)
+                .map(user -> {
+                    boolean isOnline = userSessions.isOnline(user.getId());
+                    return new UserAuthenticationResult(UserResult.from(user, isOnline), user.getPassword());
+                });
     }
 }

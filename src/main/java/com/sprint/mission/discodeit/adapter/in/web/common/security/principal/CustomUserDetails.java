@@ -1,9 +1,10 @@
-package com.sprint.mission.discodeit.adapter.in.web.common.security;
+package com.sprint.mission.discodeit.adapter.in.web.common.security.principal;
 
 import com.sprint.mission.discodeit.core.application.user.port.in.dto.response.UserResult;
 import lombok.Getter;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
+import org.springframework.security.core.CredentialsContainer;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -15,10 +16,10 @@ import java.util.UUID;
 @Getter
 public final class CustomUserDetails
         extends UserSessionKey
-        implements UserDetails {
+        implements UserDetails, CredentialsContainer {
 
     private final UserResult user;
-    private final String password;
+    private String password;
     private final Collection<? extends GrantedAuthority> authorities;
 
     public CustomUserDetails(UserResult user, String password) {
@@ -46,6 +47,11 @@ public final class CustomUserDetails
     @Override
     public @Nullable String getPassword() {
         return password;
+    }
+
+    @Override
+    public void eraseCredentials() {
+        password = null;
     }
 
     @Override
