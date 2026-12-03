@@ -62,6 +62,7 @@ public class UserAppService implements UserRegister, UserModifier, UserRemover, 
   }
 
 
+  @PreAuthorize("principal.userId == #command.userId()")
   @Override
   public UserDto modify(ModifyUserCommand command) {
     User user = entityFinder.getEntityById(command.userId());
@@ -76,6 +77,7 @@ public class UserAppService implements UserRegister, UserModifier, UserRemover, 
     return userMapper.toDto(updatedUser);
   }
 
+  @PreAuthorize("principal.userId == #userId")
   @Override
   public void delete(UUID userId) {
     User user = entityFinder.getEntityById(userId);
@@ -93,7 +95,9 @@ public class UserAppService implements UserRegister, UserModifier, UserRemover, 
     User user = entityFinder.getEntityById(userId);
 
     if (user.getRole() != role) {
+      log.info("before userId={} role={}", user.getId(), user.getRole());
       user.updateRole(role);
+      log.info("after userId={} role={}", user.getId(), user.getRole());
       eventPublisher.publishEvent(UserRoleChanged.to(userId));
     }
 

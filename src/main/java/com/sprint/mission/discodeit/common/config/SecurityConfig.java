@@ -1,21 +1,29 @@
 package com.sprint.mission.discodeit.common.config;
 
 import com.sprint.mission.discodeit.auth.adapter.security.CustomFailureHandler;
-import com.sprint.mission.discodeit.auth.adapter.security.CustomSuccessHandler;
+import com.sprint.mission.discodeit.auth.adapter.security.CustomUserDetailsService;
+import com.sprint.mission.discodeit.auth.adapter.security.JwtCustomSuccessHandler;
+import com.sprint.mission.discodeit.auth.adapter.security.jwt.JwtAuthenticationFilter;
+import com.sprint.mission.discodeit.auth.adapter.security.jwt.JwtLogoutHandler;
+import com.sprint.mission.discodeit.auth.adapter.security.jwt.JwtTokenProvider;
+import com.sprint.mission.discodeit.auth.application.provided.JwtRegistry;
+import com.sprint.mission.discodeit.user.domain.Role;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.hierarchicalroles.RoleHierarchy;
+import org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
-import org.springframework.security.core.session.SessionRegistry;
-import org.springframework.security.core.session.SessionRegistryImpl;
+import org.springframework.security.config.annotation.web.configurers.CsrfConfigurer;
+import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
-import org.springframework.security.web.session.HttpSessionEventPublisher;
 
 @Configuration
 @EnableWebSecurity
@@ -34,45 +42,53 @@ public class SecurityConfig {
    * */
 
   @Bean
-  public SecurityFilterChain filterChain(HttpSecurity http, CustomSuccessHandler successHandler,
-      CustomFailureHandler failureHandler, SessionRegistry sessionRegistry)
+  public SecurityFilterChain filterChain(
+      HttpSecurity http,
+      JwtCustomSuccessHandler successHandler,
+      CustomFailureHandler failureHandler,
+      CustomUserDetailsService userDetailsService,
+      JwtTokenProvider tokenProvider,
+      JwtLogoutHandler jwtLogoutHandler,
+      JwtRegistry jwtRegistry)
       throws Exception {
 
-    http.csrf(csrf -> csrf.spa())
+    http.csrf(CsrfConfigurer::spa)
         .formLogin(form -> form.loginProcessingUrl("/api/auth/login")
             .successHandler(successHandler)
             .failureHandler(failureHandler))
         .logout(logout -> logout.logoutUrl("/api/auth/logout")
+            .addLogoutHandler(jwtLogoutHandler)
             .logoutSuccessHandler(
                 new HttpStatusReturningLogoutSuccessHandler(HttpStatus.NO_CONTENT)));
 
-    http.sessionManagement(session -> session.sessionConcurrency(
-        concurrency -> concurrency
-            .maximumSessions(1)
-            .maxSessionsPreventsLogin(true)
-            .sessionRegistry(sessionRegistry)
-    ));
+    http.sessionManagement(session -> session
+        .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
+    );
 
     http.authorizeHttpRequests(auth ->
             auth.requestMatchers(HttpMethod.GET, "/api/auth/csrf-token").permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/users", "/api/auth/login", "/api/auth/logout")
+                .requestMatchers(HttpMethod.POST, "/api/users", "/api/auth/login", "/api/auth/logout",
+                    "/api/auth/refresh")
                 .permitAll()
                 .requestMatchers("/api/**").authenticated().anyRequest().permitAll())
         .exceptionHandling(e -> e.defaultAuthenticationEntryPointFor(
             new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED),
             PathPatternRequestMatcher.withDefaults().matcher("/api/**")));
 
+    http.addFilterBefore(
+        new JwtAuthenticationFilter(tokenProvider, userDetailsService, jwtRegistry),
+        UsernamePasswordAuthenticationFilter.class);
+
     return http.build();
   }
 
-  @Bean
-  public SessionRegistry sessionRegistry() {
-    return new SessionRegistryImpl();
-  }
 
   @Bean
-  public HttpSessionEventPublisher httpSessionEventPublisher() {
-    return new HttpSessionEventPublisher();
+  public RoleHierarchy roleHierarchy() {
+    return RoleHierarchyImpl.withDefaultRolePrefix()
+        .role(Role.ADMIN.name()).implies(Role.CHANNEL_MANAGER.name())
+        .role(Role.CHANNEL_MANAGER.name()).implies(Role.USER.name())
+        .build();
   }
 
   /*SimpleUrlLogoutSuccessHandler 의 onLogoutSuccess 서버가 targetUrl 지정
