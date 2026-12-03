@@ -1,9 +1,9 @@
 package com.sprint.mission.discodeit.application.user.in;
 
 import com.sprint.mission.discodeit.core.application.binarycontent.port.in.dto.request.CreateBinaryContentCommand;
-import com.sprint.mission.discodeit.core.application.binarycontent.port.out.BinaryContentStoragePort;
 import com.sprint.mission.discodeit.core.application.readstatus.port.out.ReadStatusPort;
 import com.sprint.mission.discodeit.core.application.user.port.in.dto.response.UserResult;
+import com.sprint.mission.discodeit.core.application.user.port.out.UserEventPublisher;
 import com.sprint.mission.discodeit.core.application.user.port.out.UserPort;
 import com.sprint.mission.discodeit.core.application.user.port.out.UserSessionPort;
 import com.sprint.mission.discodeit.core.application.user.service.UserApplication;
@@ -12,9 +12,12 @@ import com.sprint.mission.discodeit.core.domain.user.Role;
 import com.sprint.mission.discodeit.core.domain.user.User;
 import com.sprint.mission.discodeit.core.domain.user.UserException;
 import com.sprint.mission.discodeit.core.domain.user.UserExceptionType;
+import com.sprint.mission.discodeit.core.domain.user.UserUpsertedEvent;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Captor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -37,24 +40,32 @@ class UserApplicationTest {
     @Mock
     ReadStatusPort readStatuses;
     @Mock
-    BinaryContentStoragePort binaryContentStoragePort;
+    UserEventPublisher eventPublisher;
     @Mock
     UserSessionPort userSessions;
     @Mock
     PasswordEncoder passwordEncoder;
 
+    @Captor
+    ArgumentCaptor<UserUpsertedEvent> upsertedEvent;
+
     @InjectMocks
     UserApplication userApplication;
 
     @Test
-    @DisplayName("User 생성 성공 시, 생성 정보를 반환하고 프로필을 저장한다.")
-    void whenCreateUser_thenReturnCreatedUserAndSaveProfile() {
+    @DisplayName("프로필과 함께 User를 생성하면 생성 정보를 반환하고 업로드 이벤트를 발행한다.")
+    void whenCreateUser_thenReturnCreatedUserAndPublishUploadEvent() {
         String username = "test";
         String email = "test@gmail.com";
         String password = "1234";
+        UUID profileId = UUID.randomUUID();
         CreateBinaryContentCommand command = createBinaryContentCommand();
         when(passwordEncoder.encode(password)).thenReturn("encoded-password");
-        when(users.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(users.save(any(User.class))).thenAnswer(invocation -> {
+            User user = invocation.getArgument(0);
+            ReflectionTestUtils.setField(user.getProfile(), "id", profileId);
+            return user;
+        });
 
         // when
         UserResult response = userApplication.createAccount(username, email, password, command);
@@ -67,7 +78,9 @@ class UserApplicationTest {
         assertThat(response.binaryContentResult().size()).isEqualTo(command.content().length);
         verify(users).existsByUsernameOrEmail(username, email);
         verify(users).save(argThat(user -> user.getPassword().equals("encoded-password")));
-        verify(binaryContentStoragePort).put(response.binaryContentResult().id(), command.content());
+        verify(eventPublisher).publish(upsertedEvent.capture());
+        assertThat(upsertedEvent.getValue().binaryContentId()).isEqualTo(profileId);
+        assertThat(upsertedEvent.getValue().content()).containsExactly(command.content());
     }
 
     @Test
@@ -88,11 +101,11 @@ class UserApplicationTest {
         assertThat(created.email()).isEqualTo(email);
         assertThat(created.binaryContentResult()).isNull();
         verify(users).save(any(User.class));
-        verifyNoInteractions(binaryContentStoragePort);
+        verifyNoInteractions(eventPublisher);
     }
 
     @Test
-    @DisplayName("User 생성 실패 시, 예외를 던지고 프로필을 저장하지 않는다.")
+    @DisplayName("User 생성 실패 시, 예외를 던지고 업로드 이벤트를 발행하지 않는다.")
     void whenCreateFailed_thenThrowException() {
         String username = "test";
         String email = "test@gmail.com";
@@ -106,7 +119,7 @@ class UserApplicationTest {
                         assertThat(exception.getType()).isEqualTo(UserExceptionType.USER_UNIQUE_FIELD_CONFLICT));
         verify(users).existsByUsernameOrEmail(username, email);
         verifyNoMoreInteractions(users);
-        verifyNoInteractions(binaryContentStoragePort, passwordEncoder);
+        verifyNoInteractions(eventPublisher, passwordEncoder);
     }
 
     @Test
@@ -145,8 +158,8 @@ class UserApplicationTest {
     }
 
     @Test
-    @DisplayName("User 갱신 수정 성공 시, 수정 정보를 반환하고 프로필을 저장한다.")
-    void whenUpdateUser_thenReturnUpdatedUser() {
+    @DisplayName("프로필을 포함해 User를 수정하면 수정 정보를 반환하고 업로드 이벤트를 발행한다.")
+    void whenUpdateUser_thenReturnUpdatedUserAndPublishUploadEvent() {
         UUID userId = UUID.randomUUID();
         User existing = User.createUser("existing", "existing@gmail.com", "existing", null);
         String newUsername = "new";
@@ -169,7 +182,8 @@ class UserApplicationTest {
         verify(users).existsByUsernameAndIdNot(newUsername, userId);
         verify(users).existsByEmailAndIdNot(newEmail, userId);
         verify(users).get(userId);
-        verify(binaryContentStoragePort).put(response.binaryContentResult().id(), command.content());
+        verify(eventPublisher).publish(upsertedEvent.capture());
+        assertThat(upsertedEvent.getValue().content()).containsExactly(command.content());
     }
 
     @Test
@@ -195,12 +209,12 @@ class UserApplicationTest {
         assertThat(updated.binaryContentResult().contentType()).isEqualTo("image/png");
         assertThat(updated.binaryContentResult().size()).isEqualTo(1L);
         verify(users).get(userId);
-        verifyNoInteractions(binaryContentStoragePort);
+        verifyNoInteractions(eventPublisher);
     }
 
     @Test
-    @DisplayName("User 갱신 실패 시, 예외를 던지고 프로필을 수정하지 않는다.")
-    void whenUpdateUserFailed_thenThrowExceptionAndDoNotUpdateProfile() {
+    @DisplayName("User 수정 실패 시, 예외를 던지고 업로드 이벤트를 발행하지 않는다.")
+    void whenUpdateUserFailed_thenThrowExceptionWithoutPublishingUploadEvent() {
         UUID userId = UUID.randomUUID();
         String newUsername = "duplicated";
         String newEmail = "duplicated@gmail.com";
@@ -214,7 +228,7 @@ class UserApplicationTest {
                         assertThat(exception.getType()).isEqualTo(UserExceptionType.USER_UNIQUE_FIELD_CONFLICT));
         verify(users).existsByUsernameAndIdNot(newUsername, userId);
         verifyNoMoreInteractions(users);
-        verifyNoInteractions(binaryContentStoragePort, passwordEncoder);
+        verifyNoInteractions(eventPublisher, passwordEncoder);
     }
 
     @Test
@@ -260,7 +274,7 @@ class UserApplicationTest {
         verify(users).existsByUsernameAndIdNot(newUsername, id);
         verify(users).existsByEmailAndIdNot(duplicatedEmail, id);
         verifyNoMoreInteractions(users);
-        verifyNoInteractions(binaryContentStoragePort, passwordEncoder);
+        verifyNoInteractions(eventPublisher, passwordEncoder);
     }
 
     @Test

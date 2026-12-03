@@ -6,17 +6,14 @@ import com.sprint.mission.discodeit.core.application.user.port.in.UserUseCase;
 import com.sprint.mission.discodeit.core.application.user.port.in.dto.response.JwtResult;
 import com.sprint.mission.discodeit.core.application.user.port.in.dto.response.UserResult;
 import com.sprint.mission.discodeit.core.application.user.port.out.AuthenticationTokenPort;
+import com.sprint.mission.discodeit.core.application.user.port.out.UserEventPublisher;
 import com.sprint.mission.discodeit.core.application.user.port.out.UserPort;
 import com.sprint.mission.discodeit.core.application.user.port.out.UserSessionPort;
 import com.sprint.mission.discodeit.core.common.annotation.ApplicationService;
 import com.sprint.mission.discodeit.core.common.log.MutationLog;
 import com.sprint.mission.discodeit.core.domain.binaryContent.BinaryContent;
 import com.sprint.mission.discodeit.core.application.readstatus.port.out.ReadStatusPort;
-import com.sprint.mission.discodeit.core.domain.user.Role;
-import com.sprint.mission.discodeit.core.domain.user.User;
-import com.sprint.mission.discodeit.core.domain.user.UserException;
-import com.sprint.mission.discodeit.core.domain.user.UserExceptionType;
-import com.sprint.mission.discodeit.core.application.binarycontent.port.out.BinaryContentStoragePort;
+import com.sprint.mission.discodeit.core.domain.user.*;
 import jakarta.annotation.Nullable;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -32,11 +29,10 @@ import java.util.*;
 public class UserApplication implements UserUseCase, RefreshTokenUseCase {
     private final UserPort users;
     private final ReadStatusPort readStatuses;
-    private final BinaryContentStoragePort binaryContentStoragePort;
     private final UserSessionPort userSessions;
     private final AuthenticationTokenPort authenticationTokenPort;
-
     private final PasswordEncoder passwordEncoder;
+    private final UserEventPublisher eventPublisher;
 
     @Transactional
     public UserResult createAccount(
@@ -61,7 +57,12 @@ public class UserApplication implements UserUseCase, RefreshTokenUseCase {
 
     private void saveCreatedProfile(CreateBinaryContentCommand createProfileCommand, BinaryContent createdProfile) {
         if (Objects.nonNull(createdProfile)) {
-            binaryContentStoragePort.put(createdProfile.getId(), createProfileCommand.content());
+            eventPublisher.publish(
+                    UserUpsertedEvent.of(
+                            createdProfile.getId(),
+                            createProfileCommand.content()
+                    )
+            );
         }
     }
 
@@ -86,8 +87,8 @@ public class UserApplication implements UserUseCase, RefreshTokenUseCase {
     @PreAuthorize("principal.userId == #id")
     @Transactional
     public UserResult patchUserInfo(UUID id,
-                              @Nullable String username, @Nullable String email, @Nullable String password,
-                              CreateBinaryContentCommand createProfileCommand) {
+                                    @Nullable String username, @Nullable String email, @Nullable String password,
+                                    CreateBinaryContentCommand createProfileCommand) {
         if (username != null && users.existsByUsernameAndIdNot(username, id)) {
             throw new UserException(UserExceptionType.USER_UNIQUE_FIELD_CONFLICT,
                     Map.of("username", username, "id", id));
