@@ -32,8 +32,9 @@ public class AuthController implements AuthApi {
   @Override
   public ResponseEntity<Void> getCsrfToken(CsrfToken csrfToken) {
     //GET 요청에서는 토큰이 자동으로 만들어지지 않으므로, 직접 꺼내서 생성되게 함
-    String tokenValue = csrfToken.getToken();
-    log.debug("CSRF 토큰 요청: {}", tokenValue);
+    // 토큰 값은 민감 정보라 로그에 남기지 않습니다.
+    csrfToken.getToken();
+    log.debug("CSRF 토큰 발급");
     return ResponseEntity
             .status(HttpStatus.NON_AUTHORITATIVE_INFORMATION)
             .build();
@@ -41,10 +42,6 @@ public class AuthController implements AuthApi {
   @GetMapping("me")
   @Override
   public ResponseEntity<UserDto> me(@AuthenticationPrincipal DiscodeitUserDetails userDetails) {
-    // 로그인하지 않았으면 userDetails가 null입니다.
-    if (userDetails == null) {
-      return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
-    }
     // 세션에 담긴 정보는 로그인 시점 기준이므로, 최신 정보를 다시 조회해서 응답합니다.
     UserDto userDto = userService.find(userDetails.getUserDto().id());
     return ResponseEntity
