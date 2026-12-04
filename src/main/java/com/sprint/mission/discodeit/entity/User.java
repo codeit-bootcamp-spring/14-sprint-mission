@@ -37,9 +37,6 @@ public class User extends BaseUpdatableEntity {
     @JoinColumn(name = "profile_id")
     private BinaryContent profile;
 
-    @OneToOne(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
-    private UserStatus status;
-
     public User(String username, String email, String password, BinaryContent profile) {
         this.username = username;
         this.email = email;
@@ -66,9 +63,5 @@ public class User extends BaseUpdatableEntity {
 
     public void updateProfile(BinaryContent newProfile) {
         this.profile = newProfile;
-    }
-
-    void assignStatus(UserStatus status) {
-        this.status = status;
     }
 }

@@ -4,11 +4,8 @@ import com.sprint.mission.discodeit.dto.binarycontent.BinaryContentCreateRequest
 import com.sprint.mission.discodeit.dto.user.UserCreateRequest;
 import com.sprint.mission.discodeit.dto.user.UserDto;
 import com.sprint.mission.discodeit.dto.user.UserUpdateRequest;
-import com.sprint.mission.discodeit.dto.userstatus.UserStatusDto;
-import com.sprint.mission.discodeit.dto.userstatus.UserStatusUpdateRequest;
 import com.sprint.mission.discodeit.exception.binarycontent.FileStorageException;
 import com.sprint.mission.discodeit.service.UserService;
-import com.sprint.mission.discodeit.service.UserStatusService;
 import jakarta.validation.Valid;
 import java.io.IOException;
 import java.util.List;
@@ -36,7 +33,6 @@ import org.springframework.web.multipart.MultipartFile;
 public class UserController {
 
     private final UserService userService;
-    private final UserStatusService userStatusService;
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<UserDto> create(
@@ -69,14 +65,6 @@ public class UserController {
     public ResponseEntity<List<UserDto>> findAll() {
         log.info("findAll 요청");
         return ResponseEntity.ok(userService.findAll());
-    }
-
-    @PatchMapping("/{userId}/userStatus")
-    public ResponseEntity<UserStatusDto> updateUserStatus(
-        @PathVariable UUID userId,
-        @Valid @RequestBody UserStatusUpdateRequest request) {
-        log.info("updateUserStatus 요청. userId:{}", userId);
-        return ResponseEntity.ok(userStatusService.updateByUserId(userId, request));
     }
 
     private BinaryContentCreateRequest toProfileRequest(MultipartFile profile) {

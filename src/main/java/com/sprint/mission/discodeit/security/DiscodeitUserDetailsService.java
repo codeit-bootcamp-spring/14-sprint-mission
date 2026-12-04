@@ -3,6 +3,8 @@ package com.sprint.mission.discodeit.security;
 import com.sprint.mission.discodeit.entity.User;
 import com.sprint.mission.discodeit.mapper.UserMapper;
 import com.sprint.mission.discodeit.repository.UserRepository;
+import java.util.Optional;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -23,5 +25,11 @@ public class DiscodeitUserDetailsService implements UserDetailsService {
         User user = userRepository.findByUsername(username)
             .orElseThrow(() -> new UsernameNotFoundException(username));
         return new DiscodeitUserDetails(userMapper.toDto(user), user.getPassword());
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<DiscodeitUserDetails> findById(UUID userId) {
+        return userRepository.findById(userId)
+            .map(user -> new DiscodeitUserDetails(userMapper.toDto(user), user.getPassword()));
     }
 }

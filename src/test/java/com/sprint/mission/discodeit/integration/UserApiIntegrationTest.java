@@ -67,7 +67,7 @@ class UserApiIntegrationTest {
                 .with(csrf()))
             .andExpect(status().isCreated())
             .andExpect(jsonPath("$.username").value("tester"))
-            .andExpect(jsonPath("$.online").value(true))
+            .andExpect(jsonPath("$.online").value(false))
             .andExpect(jsonPath("$.profile.fileName").value("me.png"))
             .andExpect(jsonPath("$.profile.size").value(3));
 

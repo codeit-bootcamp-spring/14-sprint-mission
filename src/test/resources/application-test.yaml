@@ -12,6 +12,8 @@ spring:
       ddl-auto: create-drop
 
 discodeit:
+  jwt:
+    secret: test-only-jwt-secret-key-at-least-32-bytes
   storage:
     type: local
     local:
