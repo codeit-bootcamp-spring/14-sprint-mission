@@ -11,24 +11,25 @@ import org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
-import org.springframework.security.core.session.SessionRegistry;
-import org.springframework.security.core.session.SessionRegistryImpl;
+import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
-import org.springframework.security.web.session.HttpSessionEventPublisher;
 import org.springframework.security.web.util.matcher.NegatedRequestMatcher;
 
 import com.sprint.mission.discodeit.auth.security.CustomAccessDeniedHandler;
 import com.sprint.mission.discodeit.auth.security.CustomAuthenticationEntryPoint;
+import com.sprint.mission.discodeit.auth.security.JwtLoginSuccessHandler;
 import com.sprint.mission.discodeit.auth.security.LoginFailureHandler;
-import com.sprint.mission.discodeit.auth.security.LoginSuccessHandler;
-
-import jakarta.servlet.http.HttpServletResponse;
+import com.sprint.mission.discodeit.auth.security.jwt.JwtAuthenticationFilter;
+import com.sprint.mission.discodeit.auth.security.jwt.JwtLogoutHandler;
+import com.sprint.mission.discodeit.auth.security.jwt.JwtRegistry;
+import com.sprint.mission.discodeit.auth.security.jwt.JwtTokenProvider;
 
 @Configuration
 @EnableWebSecurity
@@ -37,11 +38,14 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http,
-        LoginSuccessHandler loginSuccessHandler,
         LoginFailureHandler loginFailureHandler,
         CustomAuthenticationEntryPoint authenticationEntryPoint,
         CustomAccessDeniedHandler accessDeniedHandler,
-        SessionRegistry sessionRegistry, UserDetailsService userDetailsService) throws Exception {
+        JwtLoginSuccessHandler jwtLoginSuccessHandler,
+        UserDetailsService userDetailsService,
+        JwtTokenProvider jwtTokenProvider,
+        JwtLogoutHandler jwtLogoutHandler,
+        JwtRegistry jwtRegistry) throws Exception {
         http
             .csrf(csrf -> csrf
                 .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
@@ -52,16 +56,19 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/users").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/auth/logout").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/auth/refresh").permitAll()
                 .requestMatchers(new NegatedRequestMatcher(
                     PathPatternRequestMatcher.withDefaults().matcher("/api/**"))).permitAll()
                 .anyRequest().authenticated()
             )
             .formLogin(login -> login
                 .loginProcessingUrl("/api/auth/login")
-                .successHandler(loginSuccessHandler)
-                .failureHandler(loginFailureHandler))
+                .successHandler(jwtLoginSuccessHandler)
+                .failureHandler(loginFailureHandler)
+            )
             .logout(logout -> logout
                 .logoutUrl("/api/auth/logout")
+                .addLogoutHandler(jwtLogoutHandler)
                 .logoutSuccessHandler(
                     new HttpStatusReturningLogoutSuccessHandler(HttpStatus.NO_CONTENT))
             )
@@ -69,18 +76,12 @@ public class SecurityConfig {
                 .authenticationEntryPoint(authenticationEntryPoint)
                 .accessDeniedHandler(accessDeniedHandler)
             )
-            .sessionManagement(management -> management
-                .sessionConcurrency(concurrency -> concurrency
-                    .maximumSessions(1)
-                    .sessionRegistry(sessionRegistry)
-                    .expiredSessionStrategy(event ->
-                        event.getResponse().setStatus(HttpServletResponse.SC_UNAUTHORIZED))
-                )
+            .sessionManagement(session -> session
+                .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
             )
-            .rememberMe(remember -> remember
-                .key("discodeit-remember-me-key")
-                .userDetailsService(userDetailsService)
-                .tokenValiditySeconds(60 * 60 * 24 * 14)
+            .addFilterBefore(
+                new JwtAuthenticationFilter(jwtTokenProvider, userDetailsService, jwtRegistry),
+                UsernamePasswordAuthenticationFilter.class
             );
         return http.build();
     }
@@ -107,13 +108,4 @@ public class SecurityConfig {
         return handler;
     }
 
-    @Bean
-    public SessionRegistry sessionRegistry() {
-        return new SessionRegistryImpl();
-    }
-
-    @Bean
-    public HttpSessionEventPublisher httpSessionEventPublisher() {
-        return new HttpSessionEventPublisher();
-    }
 }

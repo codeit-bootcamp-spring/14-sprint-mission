@@ -20,6 +20,7 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.sprint.mission.discodeit.auth.security.jwt.JwtRegistry;
 import com.sprint.mission.discodeit.binaryContent.domain.BinaryContent;
 import com.sprint.mission.discodeit.binaryContent.repository.BinaryContentRepository;
 import com.sprint.mission.discodeit.binaryContent.storage.BinaryContentStorage;
@@ -47,6 +48,8 @@ class BasicUserServiceTest {
     private UserMapper userMapper;
     @Mock
     private PasswordEncoder passwordEncoder;
+    @Mock
+    private JwtRegistry jwtRegistry;
 
     @InjectMocks
     private BasicUserService userService;
