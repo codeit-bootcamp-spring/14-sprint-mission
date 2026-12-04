@@ -41,8 +41,8 @@ public class UserAdapter implements UserPort {
     }
 
     @Override
-    public List<User> findByIdIn(List<UUID> userIds) {
-        return repository.findByIdIn(userIds);
+    public List<User> findAllById(List<UUID> userIds) {
+        return repository.findAllById(userIds);
     }
 
     @Override

@@ -7,8 +7,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import java.util.Optional;
 import java.util.UUID;
 
-public interface UserJpaRepository
-        extends JpaRepository<User, UUID>, UserQueryRepository {
+public interface UserJpaRepository extends JpaRepository<User, UUID> {
     boolean existsByUsernameOrEmail(String username, String email);
 
     Optional<User> findByUsername(String username);

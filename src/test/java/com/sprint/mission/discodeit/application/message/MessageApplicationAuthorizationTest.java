@@ -1,14 +1,17 @@
 package com.sprint.mission.discodeit.application.message;
 
 import com.sprint.mission.discodeit.adapter.in.web.common.security.MethodSecurityTestConfig;
+import com.sprint.mission.discodeit.core.application.binarycontent.port.out.BinaryContentPort;
 import com.sprint.mission.discodeit.core.application.binarycontent.port.out.BinaryContentStoragePort;
 import com.sprint.mission.discodeit.core.application.channel.port.out.ChannelPort;
 import com.sprint.mission.discodeit.core.application.message.port.in.MessageUseCase;
 import com.sprint.mission.discodeit.core.application.message.port.out.MessagePort;
 import com.sprint.mission.discodeit.core.application.message.service.MessageApplication;
+import com.sprint.mission.discodeit.core.application.message.service.MessageResultAssembler;
 import com.sprint.mission.discodeit.core.application.readstatus.port.out.ReadStatusPort;
 import com.sprint.mission.discodeit.core.application.user.port.out.UserPort;
 import com.sprint.mission.discodeit.core.application.user.port.out.UserSessionPort;
+import com.sprint.mission.discodeit.core.application.user.service.UserResultAssembler;
 import com.sprint.mission.discodeit.core.domain.channel.Channel;
 import com.sprint.mission.discodeit.core.domain.message.Message;
 import com.sprint.mission.discodeit.core.domain.user.User;
@@ -31,8 +34,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-@SpringJUnitConfig({MethodSecurityTestConfig.class, MessageApplication.class})
-@MockitoBean(types = {UserSessionPort.class, ReadStatusPort.class, BinaryContentStoragePort.class})
+@SpringJUnitConfig({MethodSecurityTestConfig.class, MessageApplication.class,
+        MessageResultAssembler.class, UserResultAssembler.class})
+@MockitoBean(types = {UserSessionPort.class, ReadStatusPort.class, BinaryContentPort.class, BinaryContentStoragePort.class})
 class MessageApplicationAuthorizationTest {
     @Autowired
     private MessageUseCase application;

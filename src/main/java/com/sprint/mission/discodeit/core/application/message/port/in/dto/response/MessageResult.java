@@ -3,7 +3,7 @@ package com.sprint.mission.discodeit.core.application.message.port.in.dto.respon
 import com.sprint.mission.discodeit.core.application.binarycontent.port.in.dto.response.BinaryContentResult;
 import com.sprint.mission.discodeit.core.application.user.port.in.dto.response.UserResult;
 import com.sprint.mission.discodeit.core.domain.message.Message;
-import com.sprint.mission.discodeit.core.domain.user.User;
+import jakarta.annotation.Nullable;
 
 import java.time.Instant;
 import java.util.List;
@@ -16,15 +16,14 @@ public record MessageResult(UUID id,
                             UUID channelId,
                             UserResult author,
                             List<BinaryContentResult> attachments) {
-    public static MessageResult from(Message message, boolean authorOnline) {
-        User author = message.getAuthor();
+    public static MessageResult from(Message message, @Nullable UserResult author) {
         return new MessageResult(
                 message.getId(),
                 message.getCreatedAt(),
                 message.getUpdatedAt(),
                 message.getContent(),
                 message.getChannelId(),
-                author == null ? null : UserResult.from(author, authorOnline),
+                author,
                 message.getAttachments().stream()
                         .map(BinaryContentResult::from)
                         .toList()

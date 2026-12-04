@@ -25,7 +25,6 @@ public class ChannelQueryRepositoryImpl implements ChannelQueryRepository {
         return queryFactory
                 .selectFrom(channel).distinct()
                 .leftJoin(channel.participants, participant).fetchJoin()
-                .leftJoin(participant.profile).fetchJoin()
                 .where(
                         channelTypeEqualsPublic()
                         .or(readStatusExists(userId))

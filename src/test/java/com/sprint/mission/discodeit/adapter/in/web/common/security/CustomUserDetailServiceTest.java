@@ -2,9 +2,11 @@ package com.sprint.mission.discodeit.adapter.in.web.common.security;
 
 import com.sprint.mission.discodeit.adapter.in.web.common.security.principal.CustomUserDetailService;
 import com.sprint.mission.discodeit.adapter.in.web.common.security.principal.CustomUserDetails;
+import com.sprint.mission.discodeit.core.application.binarycontent.port.out.BinaryContentPort;
 import com.sprint.mission.discodeit.core.application.user.port.out.UserPort;
 import com.sprint.mission.discodeit.core.application.user.port.out.UserSessionPort;
 import com.sprint.mission.discodeit.core.application.user.service.UserAuthenticationApplication;
+import com.sprint.mission.discodeit.core.application.user.service.UserResultAssembler;
 import com.sprint.mission.discodeit.core.domain.user.User;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -30,7 +32,7 @@ class CustomUserDetailServiceTest {
         UserPort users = mock(UserPort.class);
         when(users.findByUsername(username)).thenReturn(Optional.of(user));
 
-        var useCase = new UserAuthenticationApplication(users, mock(UserSessionPort.class));
+        var useCase = new UserAuthenticationApplication(users, userResultAssembler());
         var provider = new DaoAuthenticationProvider(new CustomUserDetailService(useCase));
         provider.setPasswordEncoder(passwordEncoder);
         var authenticationManager = new ProviderManager(provider);
@@ -55,12 +57,16 @@ class CustomUserDetailServiceTest {
         UserPort users = mock(UserPort.class);
         when(users.findByUsername(username)).thenReturn(Optional.empty());
 
-        var useCase = new UserAuthenticationApplication(users, mock(UserSessionPort.class));
+        var useCase = new UserAuthenticationApplication(users, userResultAssembler());
         var provider = new DaoAuthenticationProvider(new CustomUserDetailService(useCase));
         provider.setPasswordEncoder(new BCryptPasswordEncoder());
 
         assertThatThrownBy(() -> provider.authenticate(
                 UsernamePasswordAuthenticationToken.unauthenticated(username, "test-password")))
                 .isExactlyInstanceOf(BadCredentialsException.class);
+    }
+
+    private UserResultAssembler userResultAssembler() {
+        return new UserResultAssembler(mock(BinaryContentPort.class), mock(UserSessionPort.class));
     }
 }

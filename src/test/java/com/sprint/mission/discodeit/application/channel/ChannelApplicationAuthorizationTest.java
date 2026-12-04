@@ -1,13 +1,16 @@
 package com.sprint.mission.discodeit.application.channel;
 
 import com.sprint.mission.discodeit.adapter.in.web.common.security.MethodSecurityTestConfig;
+import com.sprint.mission.discodeit.core.application.binarycontent.port.out.BinaryContentPort;
 import com.sprint.mission.discodeit.core.application.channel.port.in.ChannelUseCase;
 import com.sprint.mission.discodeit.core.application.channel.port.out.ChannelPort;
 import com.sprint.mission.discodeit.core.application.channel.service.ChannelApplication;
+import com.sprint.mission.discodeit.core.application.channel.service.ChannelResultAssembler;
 import com.sprint.mission.discodeit.core.application.message.port.out.MessagePort;
 import com.sprint.mission.discodeit.core.application.readstatus.port.out.ReadStatusPort;
 import com.sprint.mission.discodeit.core.application.user.port.out.UserPort;
 import com.sprint.mission.discodeit.core.application.user.port.out.UserSessionPort;
+import com.sprint.mission.discodeit.core.application.user.service.UserResultAssembler;
 import com.sprint.mission.discodeit.core.domain.channel.Channel;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,8 +28,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-@SpringJUnitConfig({MethodSecurityTestConfig.class, ChannelApplication.class})
-@MockitoBean(types = {MessagePort.class, ReadStatusPort.class, UserPort.class, UserSessionPort.class})
+@SpringJUnitConfig({MethodSecurityTestConfig.class, ChannelApplication.class,
+        ChannelResultAssembler.class, UserResultAssembler.class})
+@MockitoBean(types = {MessagePort.class, ReadStatusPort.class, UserPort.class, UserSessionPort.class, BinaryContentPort.class})
 @WithMockUser(roles = "USER")
 class ChannelApplicationAuthorizationTest {
     @Autowired

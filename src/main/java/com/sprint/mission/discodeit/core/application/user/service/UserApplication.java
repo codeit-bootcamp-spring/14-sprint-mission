@@ -1,6 +1,7 @@
 package com.sprint.mission.discodeit.core.application.user.service;
 
 import com.sprint.mission.discodeit.core.application.binarycontent.port.in.dto.request.CreateBinaryContentCommand;
+import com.sprint.mission.discodeit.core.application.binarycontent.port.out.BinaryContentPort;
 import com.sprint.mission.discodeit.core.application.user.port.in.RefreshTokenUseCase;
 import com.sprint.mission.discodeit.core.application.user.port.in.UserUseCase;
 import com.sprint.mission.discodeit.core.application.user.port.in.dto.response.JwtResult;
@@ -28,8 +29,10 @@ import java.util.*;
 @RequiredArgsConstructor
 public class UserApplication implements UserUseCase, RefreshTokenUseCase {
     private final UserPort users;
+    private final BinaryContentPort binaryContents;
     private final ReadStatusPort readStatuses;
     private final UserSessionPort userSessions;
+    private final UserResultAssembler userResultAssembler;
     private final AuthenticationTokenPort authenticationTokenPort;
     private final PasswordEncoder passwordEncoder;
     private final UserEventPublisher eventPublisher;
@@ -45,50 +48,68 @@ public class UserApplication implements UserUseCase, RefreshTokenUseCase {
             throw new UserException(UserExceptionType.USER_UNIQUE_FIELD_CONFLICT,
                     Map.of("username", username, "email", email));
         }
-        BinaryContent createdProfile = createProfile(createProfileCommand);
-        String encodedPassword = passwordEncoder.encode(password);
-        User createdUser = users.save(User.createUser(username, email, encodedPassword, createdProfile));
-        saveCreatedProfile(createProfileCommand, createdProfile);
-        boolean isOnline = userSessions.isOnline(createdUser.getId());
 
+        BinaryContent createdProfile = createNewProfile(createProfileCommand);
+        User createdUser = createNewUser(username, email, password, createdProfile);
         log.info("[UserApplication.createAccount]: userId={}", createdUser.getId());
-        return UserResult.from(createdUser, isOnline);
+        return userResultAssembler.toResult(createdUser);
     }
 
-    private void saveCreatedProfile(CreateBinaryContentCommand createProfileCommand, BinaryContent createdProfile) {
-        if (Objects.nonNull(createdProfile)) {
-            eventPublisher.publish(
-                    UserUpsertedEvent.of(
-                            createdProfile.getId(),
-                            createProfileCommand.content()
-                    )
-            );
+    private BinaryContent createNewProfile(CreateBinaryContentCommand command) {
+        if (Objects.isNull(command)) {
+            return null;
         }
+
+        BinaryContent creatingProfile = BinaryContent.of(
+                command.fileName(),
+                command.contentType(),
+                command.content()
+        );
+        BinaryContent createdProfile = binaryContents.save(creatingProfile);
+
+        eventPublisher.publish(
+                UserUpsertedEvent.of(
+                        createdProfile.getId(),
+                        command.content()
+                )
+        );
+        return createdProfile;
+    }
+
+    private User createNewUser(String username, String email, String password, BinaryContent profile) {
+        String encodedPassword = passwordEncoder.encode(password);
+        UUID profileId = Objects.nonNull(profile)
+                ? profile.getId()
+                : null;
+
+        return users.save(
+                User.createUser(
+                        username,
+                        email,
+                        encodedPassword,
+                        profileId
+                )
+        );
     }
 
     @Transactional
     public UserResult getUser(UUID id) {
-        User foundUser = users.get(id);
-        boolean isOnline = userSessions.isOnline(foundUser.getId());
-        return UserResult.from(foundUser, isOnline);
+        User found = users.get(id);
+        return userResultAssembler.toResult(found);
     }
 
     @Transactional
     public List<UserResult> getAllUsers() {
-        List<User> found = users.findAll();
-        return found.stream()
-                .map(user -> {
-                    boolean isOnline = userSessions.isOnline(user.getId());
-                    return UserResult.from(user, isOnline);
-                })
-                .toList();
+        return userResultAssembler.toResults(users.findAll());
     }
 
     @PreAuthorize("principal.userId == #id")
     @Transactional
     public UserResult patchUserInfo(UUID id,
-                                    @Nullable String username, @Nullable String email, @Nullable String password,
-                                    CreateBinaryContentCommand createProfileCommand) {
+                                    @Nullable String username,
+                                    @Nullable String email,
+                                    @Nullable String password,
+                                    @Nullable CreateBinaryContentCommand createProfileCommand) {
         if (username != null && users.existsByUsernameAndIdNot(username, id)) {
             throw new UserException(UserExceptionType.USER_UNIQUE_FIELD_CONFLICT,
                     Map.of("username", username, "id", id));
@@ -97,39 +118,34 @@ public class UserApplication implements UserUseCase, RefreshTokenUseCase {
             throw new UserException(UserExceptionType.USER_UNIQUE_FIELD_CONFLICT,
                     Map.of("email", email, "id", id));
         }
-        BinaryContent createdProfile = createProfile(createProfileCommand);
-        String encodedPassword = password == null ? null : passwordEncoder.encode(password);
-        User updating = users.get(id);
-        User updated = updating.update(username, email, encodedPassword, createdProfile);
 
-        saveCreatedProfile(createProfileCommand, createdProfile);
-        boolean isOnline = userSessions.isOnline(updated.getId());
-        log.info("[UserApplication.patchUserInfo]: userId={}", updated.getId());
-        return UserResult.from(updated, isOnline);
+        UUID newProfileId = Objects.nonNull(createProfileCommand)
+                ? createNewProfile(createProfileCommand).getId()
+                : null;
+        String newEncodedPassword = Objects.nonNull(password)
+                ? passwordEncoder.encode(password)
+                : null;
+        User updating = users.get(id);
+        updating.update(username, email, newEncodedPassword);
+        updating.changeProfile(newProfileId)
+                .ifPresent(binaryContents::deleteById);
+
+        log.info("[UserApplication.patchUserInfo]: userId={}", updating.getId());
+        return userResultAssembler.toResult(updating);
     }
 
     @PreAuthorize("principal.userId == #id")
     @MutationLog
     @Transactional
     public void deleteAccount(UUID id) {
-        if (!users.existsById(id)) {
-            throw new UserException(UserExceptionType.USER_NOT_FOUND, Map.of("id", id));
-        }
+        User deleting = users.findById(id).orElseThrow(() ->
+                new UserException(UserExceptionType.USER_NOT_FOUND, Map.of("id", id)));
+
+        deleting.findProfileId()
+                .ifPresent(binaryContents::deleteById);
         readStatuses.deleteAllByUserId(id);
-        users.deleteById(id);
+        users.delete(deleting);
         userSessions.expireSessions(id);
-    }
-
-    private @Nullable BinaryContent createProfile(CreateBinaryContentCommand profileCreateCommand) {
-        if (Objects.isNull(profileCreateCommand)) {
-            return null;
-        }
-
-        return BinaryContent.of(
-                profileCreateCommand.fileName(),
-                profileCreateCommand.contentType(),
-                profileCreateCommand.content()
-        );
     }
 
     @Transactional
@@ -139,8 +155,7 @@ public class UserApplication implements UserUseCase, RefreshTokenUseCase {
         User found = users.get(userId);
         User updated = found.updateRole(role);
         userSessions.expireSessions(updated.getId());
-        boolean isOnline = userSessions.isOnline(updated.getId());
-        return UserResult.from(updated, isOnline);
+        return userResultAssembler.toResult(updated);
     }
 
     @Transactional

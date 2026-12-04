@@ -1,6 +1,7 @@
 package com.sprint.mission.discodeit.application.user.in;
 
 import com.sprint.mission.discodeit.adapter.in.web.common.security.MethodSecurityTestConfig;
+import com.sprint.mission.discodeit.core.application.binarycontent.port.out.BinaryContentPort;
 import com.sprint.mission.discodeit.core.application.binarycontent.port.out.BinaryContentStoragePort;
 import com.sprint.mission.discodeit.core.application.readstatus.port.out.ReadStatusPort;
 import com.sprint.mission.discodeit.core.application.user.port.in.UserUseCase;
@@ -9,6 +10,7 @@ import com.sprint.mission.discodeit.core.application.user.port.out.UserEventPubl
 import com.sprint.mission.discodeit.core.application.user.port.out.UserPort;
 import com.sprint.mission.discodeit.core.application.user.port.out.UserSessionPort;
 import com.sprint.mission.discodeit.core.application.user.service.UserApplication;
+import com.sprint.mission.discodeit.core.application.user.service.UserResultAssembler;
 import com.sprint.mission.discodeit.core.domain.user.Role;
 import com.sprint.mission.discodeit.core.domain.user.User;
 import org.junit.jupiter.api.Test;
@@ -19,6 +21,7 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
+import java.util.Optional;
 import java.util.UUID;
 
 import static com.sprint.mission.discodeit.adapter.in.web.common.security.MethodSecurityTestConfig.authenticateAsUser;
@@ -28,8 +31,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-@SpringJUnitConfig({MethodSecurityTestConfig.class, UserApplication.class})
-@MockitoBean(types = {ReadStatusPort.class, BinaryContentStoragePort.class, UserSessionPort.class,
+@SpringJUnitConfig({MethodSecurityTestConfig.class, UserApplication.class, UserResultAssembler.class})
+@MockitoBean(types = {ReadStatusPort.class, BinaryContentPort.class, BinaryContentStoragePort.class, UserSessionPort.class,
         AuthenticationTokenPort.class, PasswordEncoder.class, UserEventPublisher.class})
 class UserApplicationAuthorizationTest {
     @Autowired
@@ -62,11 +65,12 @@ class UserApplicationAuthorizationTest {
     @Test
     void deleteAccountAllowsOwnAccount() {
         authenticateAsUser(userId);
-        when(users.existsById(userId)).thenReturn(true);
+        User deleting = User.createUser("user", "user@example.com", "password", null);
+        when(users.findById(userId)).thenReturn(Optional.of(deleting));
 
         application.deleteAccount(userId);
 
-        verify(users).deleteById(userId);
+        verify(users).delete(deleting);
     }
 
     @Test
