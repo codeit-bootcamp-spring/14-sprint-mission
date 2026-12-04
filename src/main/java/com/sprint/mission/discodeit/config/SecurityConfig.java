@@ -59,8 +59,14 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/users").permitAll()
                 //회원가입
                         .requestMatchers("/api/auth/login", "/api/auth/logout").permitAll()
-                        .requestMatchers(request -> !request.getRequestURI().startsWith("/api/")).permitAll()
-                // Swagger, Actuator, 화면 파일 등
+                        .requestMatchers(HttpMethod.GET, "/", "/index.html", "/favicon.ico", "/assets/**").permitAll()
+                        // API 문서
+                        .requestMatchers("/swagger-ui/**", ".swagger-ui.html", "/v3/api-docs/**").permitAll()
+                        // Actuator: 상태 확인만 공개, 나머지(metrics, loggers 등)는 관리자만
+                        .requestMatchers("/actuator/health", "/actuator/health/**","/actuator/info").permitAll()
+                        .requestMatchers("/actuator/**").hasRole("ADMIN")
+                        //스프링 기본 에러 응답
+                        .requestMatchers("/errror").permitAll()
                         .anyRequest().authenticated())
                 // 로그인 안 함 -> 401, 권한 없음 -> 403 (리다이렉트 대신 상태 코드)
                 .exceptionHandling(ex -> ex.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))
