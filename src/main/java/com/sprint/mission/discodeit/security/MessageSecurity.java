@@ -1,5 +1,6 @@
 package com.sprint.mission.discodeit.security;
 
+import com.sprint.mission.discodeit.exception.message.MessageNotFoundException;
 import com.sprint.mission.discodeit.repository.MessageRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -16,11 +17,15 @@ public class MessageSecurity {
 
     private final MessageRepository messageRepository;
 
+    /**
+     * 메시지가 없으면 권한 검사를 통과시키지 않고 바로 404(MessageNotFound)를 던집니다.
+     * 메시지가 없으면 작성자 본인인지만 확인합니다. (엔티티를 읽지 않고 exists 쿼리 한 번)
+     */
     @Transactional(readOnly = true)
     public boolean isAuthor(UUID messageId, UUID userId) {
-        return messageRepository.findById(messageId)
-                .map(message -> message.getAuthor() != null && message.getAuthor().getId().equals(userId))
-                //메시지가 없으면 여기서 막지 않고, 서비스에서 404(MessageNotFound)를 던지게 둡니다.
-                .orElse(true);
+        if (!messageRepository.existsById(messageId)) {
+            throw MessageNotFoundException.withId(messageId);
+        }
+        return messageRepository.existsByIdAuthorId(messageId, userId);
     }
 }
