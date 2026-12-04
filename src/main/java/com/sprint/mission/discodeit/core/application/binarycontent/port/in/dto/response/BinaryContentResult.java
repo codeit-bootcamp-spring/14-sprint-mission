@@ -8,7 +8,8 @@ import java.util.UUID;
 public record BinaryContentResult(UUID id,
                                   String filename,
                                   Long size,
-                                  String contentType) {
+                                  String contentType,
+                                  String status) {
 
     public static BinaryContentResult from(BinaryContent entity) {
         if (Objects.isNull(entity)) {
@@ -18,7 +19,8 @@ public record BinaryContentResult(UUID id,
                 entity.getId(),
                 entity.getFileName(),
                 entity.getSize(),
-                entity.getContentType()
+                entity.getContentType(),
+                entity.getStatus().toString()
         );
     }
 }

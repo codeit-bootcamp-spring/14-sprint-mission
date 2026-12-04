@@ -8,7 +8,8 @@ import java.util.UUID;
 public record BinaryContentResponseDto(UUID id,
                                        String fileName,
                                        Long size,
-                                       String contentType) {
+                                       String contentType,
+                                       String status) {
     public static BinaryContentResponseDto from(BinaryContentResult result) {
         if (Objects.isNull(result)) {
             return null;
@@ -17,7 +18,8 @@ public record BinaryContentResponseDto(UUID id,
                 result.id(),
                 result.filename(),
                 result.size(),
-                result.contentType()
+                result.contentType(),
+                result.status()
         );
     }
 }
