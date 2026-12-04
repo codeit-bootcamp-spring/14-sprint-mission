@@ -20,3 +20,12 @@ logging:
     com.sprint.mission.discodeit: debug
     org.hibernate.SQL: debug
     org.hibernate.orm.jdbc.bind: trace
+
+discodeit:
+  security:
+    remember-me:
+      key: test-remember-me-key
+  admin:
+    username: admin
+    email: admin@discodeit.com
+    password: Admin1234!
