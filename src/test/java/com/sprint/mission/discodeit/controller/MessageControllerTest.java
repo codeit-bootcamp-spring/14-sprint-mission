@@ -27,6 +27,8 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import com.sprint.mission.discodeit.support.TestAuth;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -54,6 +56,11 @@ class MessageControllerTest {
   @MockitoBean
   private MessageService messageService;
 
+  @AfterEach
+  void tearDown() {
+    TestAuth.logout();
+  }
+
   @Test
   @DisplayName("메시지 생성 성공 테스트")
   void createMessage_Success() throws Exception {
@@ -62,8 +69,7 @@ class MessageControllerTest {
     UUID authorId = UUID.randomUUID();
     MessageCreateRequest createRequest = new MessageCreateRequest(
         "안녕하세요, 테스트 메시지입니다.",
-        channelId,
-        authorId
+        channelId
     );
 
     MockMultipartFile messageCreateRequestPart = new MockMultipartFile(
@@ -108,7 +114,9 @@ class MessageControllerTest {
         List.of(attachmentDto)
     );
 
-    given(messageService.create(any(MessageCreateRequest.class), any(List.class)))
+    // 작성자는 요청 본문이 아니라 로그인 사용자로 결정됩니다.
+    TestAuth.loginAsUserId(authorId);
+    given(messageService.create(eq(authorId), any(MessageCreateRequest.class), any(List.class)))
         .willReturn(createdMessage);
 
     // When & Then
@@ -130,8 +138,7 @@ class MessageControllerTest {
     // Given
     MessageCreateRequest invalidRequest = new MessageCreateRequest(
         "", // 내용이 비어있음 (NotBlank 위반)
-        null, // 채널 ID가 비어있음 (NotNull 위반)
-        null  // 작성자 ID가 비어있음 (NotNull 위반)
+        null // 채널 ID가 비어있음 (NotNull 위반)
     );
 
     MockMultipartFile messageCreateRequestPart = new MockMultipartFile(

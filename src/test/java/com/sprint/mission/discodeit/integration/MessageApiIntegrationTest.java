@@ -99,8 +99,7 @@ class MessageApiIntegrationTest {
     // 메시지 생성 요청
     MessageCreateRequest createRequest = new MessageCreateRequest(
         "테스트 메시지 내용입니다.",
-        channel.id(),
-        user.id()
+        channel.id()
     );
 
     MockMultipartFile messageCreateRequestPart = new MockMultipartFile(
@@ -116,6 +115,8 @@ class MessageApiIntegrationTest {
         MediaType.TEXT_PLAIN_VALUE,
         "테스트 첨부 파일 내용".getBytes()
     );
+
+    TestAuth.loginAs(user); // 작성자는 로그인 사용자로 결정됨
 
     // When & Then
     mockMvc.perform(multipart("/api/messages")
@@ -136,7 +137,6 @@ class MessageApiIntegrationTest {
     // Given
     MessageCreateRequest invalidRequest = new MessageCreateRequest(
         "", // 내용이 비어있음
-        UUID.randomUUID(),
         UUID.randomUUID()
     );
 
@@ -177,18 +177,16 @@ class MessageApiIntegrationTest {
     // 메시지 생성
     MessageCreateRequest messageRequest1 = new MessageCreateRequest(
         "첫 번째 메시지 내용입니다.",
-        channel.id(),
-        user.id()
+        channel.id()
     );
 
     MessageCreateRequest messageRequest2 = new MessageCreateRequest(
         "두 번째 메시지 내용입니다.",
-        channel.id(),
-        user.id()
+        channel.id()
     );
 
-    messageService.create(messageRequest1, new ArrayList<>());
-    messageService.create(messageRequest2, new ArrayList<>());
+    messageService.create(user.id(), messageRequest1, new ArrayList<>());
+    messageService.create(user.id(), messageRequest2, new ArrayList<>());
 
     // When & Then
     mockMvc.perform(get("/api/messages")
@@ -227,11 +225,10 @@ class MessageApiIntegrationTest {
     // 메시지 생성
     MessageCreateRequest createRequest = new MessageCreateRequest(
         "원본 메시지 내용입니다.",
-        channel.id(),
-        user.id()
+        channel.id()
     );
 
-    MessageDto createdMessage = messageService.create(createRequest, new ArrayList<>());
+    MessageDto createdMessage = messageService.create(user.id(), createRequest, new ArrayList<>());
     UUID messageId = createdMessage.id();
     TestAuth.loginAs(user); // 작성자만 수정/삭제할 수 있음
 
@@ -295,11 +292,10 @@ class MessageApiIntegrationTest {
     // 메시지 생성
     MessageCreateRequest createRequest = new MessageCreateRequest(
         "삭제할 메시지 내용입니다.",
-        channel.id(),
-        user.id()
+        channel.id()
     );
 
-    MessageDto createdMessage = messageService.create(createRequest, new ArrayList<>());
+    MessageDto createdMessage = messageService.create(user.id(), createRequest, new ArrayList<>());
     UUID messageId = createdMessage.id();
     TestAuth.loginAs(user); // 작성자만 수정/삭제할 수 있음
 

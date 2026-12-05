@@ -26,6 +26,7 @@ import com.sprint.mission.discodeit.entity.User;
 import com.sprint.mission.discodeit.repository.ChannelRepository;
 import com.sprint.mission.discodeit.repository.MessageRepository;
 import com.sprint.mission.discodeit.repository.UserRepository;
+import com.sprint.mission.discodeit.security.UserSessionManager;
 import com.sprint.mission.discodeit.service.UserService;
 import jakarta.servlet.http.Cookie;
 import java.util.List;
@@ -41,6 +42,7 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.context.transaction.TestTransaction;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
@@ -67,6 +69,8 @@ class AuthApiIntegrationTest {
   private ChannelRepository channelRepository;
   @Autowired
   private MessageRepository messageRepository;
+  @Autowired
+  private UserSessionManager userSessionManager;
 
   private UserDto createUser(String username) {
     return userService.create(
@@ -214,9 +218,43 @@ class AuthApiIntegrationTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.role", is("CHANNEL_MANAGER")));
 
-    // 권한이 바뀐 사용자의 기존 세션은 무효화된다
+    // 세션 만료는 커밋 이후(AFTER_COMMIT)에 일어나므로, 커밋 전에는 아직 살아 있다
     mockMvc.perform(get("/api/auth/me").session(targetSession))
-        .andExpect(status().isUnauthorized());
+        .andExpect(status().isOk());
+
+    // 테스트 트랜잭션을 실제로 커밋해서 AFTER_COMMIT 리스너를 실행시킨다
+    TestTransaction.flagForCommit();
+    TestTransaction.end();
+    try {
+      // 권한이 바뀐 사용자의 기존 세션은 무효화된다
+      mockMvc.perform(get("/api/auth/me").session(targetSession))
+          .andExpect(status().isUnauthorized());
+    } finally {
+      // 커밋된 데이터는 롤백되지 않으므로 직접 정리
+      userRepository.deleteAllById(List.of(target.id(), admin.id()));
+    }
+  }
+
+  @Test
+  @DisplayName("권한 수정 - 롤백되면 대상자 세션은 유지된다")
+  void updateRole_rollback_keepsSession() throws Exception {
+    UserDto target = createUser("target2");
+    UserDto admin = createUser("boss2");
+    changeRole(admin, Role.ADMIN);
+    MockHttpSession targetSession = loginSession("target2");
+    MockHttpSession adminSession = loginSession("boss2");
+    String body = objectMapper.writeValueAsString(
+        new UserRoleUpdateRequest(target.id(), Role.CHANNEL_MANAGER));
+
+    mockMvc.perform(put("/api/auth/role").session(adminSession).with(spaCsrf(mockMvc))
+            .contentType(MediaType.APPLICATION_JSON).content(body))
+        .andExpect(status().isOk());
+
+    // 트랜잭션 롤백 -> AFTER_COMMIT 리스너가 실행되지 않음
+    TestTransaction.flagForRollback();
+    TestTransaction.end();
+
+    assertThat(userSessionManager.isOnline(target.id())).isTrue();
   }
 
   @Test
