@@ -2,13 +2,16 @@ package com.sprint.mission.discodeit.service.basic;
 
 import com.sprint.mission.discodeit.dto.data.UserDto;
 import com.sprint.mission.discodeit.dto.request.UserRoleUpdateRequest;
+import com.sprint.mission.discodeit.entity.Role;
 import com.sprint.mission.discodeit.entity.User;
 import com.sprint.mission.discodeit.exception.user.UserNotFoundException;
 import com.sprint.mission.discodeit.mapper.UserMapper;
 import com.sprint.mission.discodeit.repository.UserRepository;
 import com.sprint.mission.discodeit.security.DiscodeitUserDetails;
+import com.sprint.mission.discodeit.security.RoleChangedEvent;
 import com.sprint.mission.discodeit.service.AuthService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.session.SessionInformation;
 import org.springframework.security.core.session.SessionRegistry;
@@ -25,31 +28,26 @@ public class BasicAuthService implements AuthService {
 
   private final UserRepository userRepository;
   private final UserMapper userMapper;
-  private final SessionRegistry sessionRegistry;
+  private final ApplicationEventPublisher eventPublisher;
 
   @PreAuthorize("hasRole('ADMIN')")
   @Transactional
   @Override
-  public UserDto updateRole(UserRoleUpdateRequest request) {
+  public UserDto updateRole(UUID requesterId,UserRoleUpdateRequest request) {
     UUID userId = request.userId();
     User user = userRepository.findById(userId)
             .orElseThrow(() -> UserNotFoundException.withId(userId));
 
+    Role oldRole = user.getRole();
     user.updateRole(request.newRole());
-    // 바뀐 권한이 바로 적용되도록, 로그인 중인 세션을 모두 만료시킵니다.
-    expireSessions(userId);
 
-    log.info("사용자 권한 수정 완료: userId={}, newRole={}", userId, request.newRole());
+    //실제로 권한이 바뀐 경우에만 이벤트 발행 -> 커밋 후 세션 만료 (RoleChangedEventListener)
+    if (oldRole != user.getRole()) {
+      eventPublisher.publishEvent(new RoleChangedEvent(userId, oldRole, user.getRole(), requesterId));
+    }
+
+    log.info("사용자 권한 수정 완료: userId={}, requesterId={}, {} -> {}", requesterId, userId, oldRole, user.getRole());
     return userMapper.toDto(user);
-  }
-
-  private void expireSessions(UUID userId) {
-    sessionRegistry.getAllPrincipals().stream()
-            .filter(DiscodeitUserDetails.class::isInstance)
-            .map(DiscodeitUserDetails.class::cast)
-            .filter(principal -> principal.getUserDto().id().equals(userId))
-            .flatMap(principal -> sessionRegistry.getAllSessions(principal, false).stream())
-            .forEach(SessionInformation::expireNow);
   }
 
 }

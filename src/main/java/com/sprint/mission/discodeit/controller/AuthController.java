@@ -51,9 +51,10 @@ public class AuthController implements AuthApi {
 
   @PutMapping("role")
   @Override
-  public ResponseEntity<UserDto> updateRole(@RequestBody @Valid UserRoleUpdateRequest request) {
+  public ResponseEntity<UserDto> updateRole(@AuthenticationPrincipal DiscodeitUserDetails userDetails,
+          @RequestBody @Valid UserRoleUpdateRequest request) {
     log.info("사용자 권한 수정 요청: userId={}, newRole={}", request.userId(), request.newRole());
-    UserDto userDto = authService.updateRole(request);
+    UserDto userDto = authService.updateRole(userDetails.getUserDto().id(),request);
     return ResponseEntity
             .status(HttpStatus.OK)
             .body(userDto);

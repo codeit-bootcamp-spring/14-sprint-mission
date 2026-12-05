@@ -33,5 +33,6 @@ public interface AuthApi {
             @ApiResponse(responseCode = "403", description = "ADMIN 권한 없음"),
             @ApiResponse(responseCode = "404", description = "사용자를 찾을 수 없음")
     })
-    ResponseEntity<UserDto> updateRole(@Parameter(description = "권한 수정 정보")UserRoleUpdateRequest request);
+    ResponseEntity<UserDto> updateRole(@Parameter(hidden = true)DiscodeitUserDetails userDetails,
+                                       @Parameter(description = "권한 수정 정보")UserRoleUpdateRequest request);
 } 
