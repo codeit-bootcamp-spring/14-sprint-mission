@@ -3,6 +3,7 @@ package com.sprint.mission.discodeit.mapper;
 import com.sprint.mission.discodeit.dto.data.UserDto;
 import com.sprint.mission.discodeit.entity.User;
 import com.sprint.mission.discodeit.security.DiscodeitUserDetails;
+import com.sprint.mission.discodeit.security.UserSessionManager;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -12,17 +13,17 @@ import org.springframework.security.core.session.SessionRegistry;
 public abstract class UserMapper {
 
     @Autowired
-    protected SessionRegistry sessionRegistry;
+    protected UserSessionManager userSessionManager;
 
-    @Mapping(target = "online", expression = "java(isOnline(user))")
-    public abstract UserDto toDto(User user);
-
-    // UserStatus 대신 SessionRegistry 에 살아있는 세션이 있으면 온라인으로 판단합니다.
-    protected boolean isOnline(User user) {
-        return sessionRegistry.getAllPrincipals().stream()
-                .filter(DiscodeitUserDetails.class::isInstance)
-                .map(DiscodeitUserDetails.class::cast)
-                .filter(principal -> principal.getUserDto().id().equals(user.getId()))
-                .anyMatch(principal -> !sessionRegistry.getAllSessions(principal, false).isEmpty());
+    //한 명만 변환할 때: 그 사용자의 세션만 확인합니다.
+    public UserDto toDto(User user) {
+        if (user == null) {
+            return null;
+        }
+        return toDto(user, userSessionManager.isOnline(user.getId()));
     }
+
+    //여러 명을 변환할 때: 호출하는 쪽에서 온라인 id 목록을 한 번만 만들어 넘겨줍니다.
+    @Mapping(target = "online", source = "online")
+    public abstract UserDto toDto(User user, boolean online);
 }
