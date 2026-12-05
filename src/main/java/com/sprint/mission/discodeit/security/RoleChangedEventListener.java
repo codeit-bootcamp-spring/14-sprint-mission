@@ -20,7 +20,7 @@ public class RoleChangedEventListener {
     public void onRoleChanged(RoleChangedEvent event) {
         userSessionManager.expireSessions(event.userId());
         //감사 로그: 누가, 누구의 권한을, 무엇에서 무엇으로 바꿨는지
-        log.info("[AUDIT] 권한 변경: requesterId={}, userId={} -> {}, 대상 세션 만료",
+        log.info("[AUDIT] 권한 변경: requesterId={}, userId={} {}-> {}, 대상 세션 만료",
                 event.requesterId(), event.userId(), event.oldRole(), event.newRole());
     }
 }

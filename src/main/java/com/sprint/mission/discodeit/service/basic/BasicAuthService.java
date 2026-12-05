@@ -7,16 +7,13 @@ import com.sprint.mission.discodeit.entity.User;
 import com.sprint.mission.discodeit.exception.user.UserNotFoundException;
 import com.sprint.mission.discodeit.mapper.UserMapper;
 import com.sprint.mission.discodeit.repository.UserRepository;
-import com.sprint.mission.discodeit.security.DiscodeitUserDetails;
 import com.sprint.mission.discodeit.security.RoleChangedEvent;
 import com.sprint.mission.discodeit.service.AuthService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.core.session.SessionInformation;
-import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.stereotype.Service;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.UUID;
@@ -46,7 +43,7 @@ public class BasicAuthService implements AuthService {
       eventPublisher.publishEvent(new RoleChangedEvent(userId, oldRole, user.getRole(), requesterId));
     }
 
-    log.info("사용자 권한 수정 완료: userId={}, requesterId={}, {} -> {}", requesterId, userId, oldRole, user.getRole());
+    log.info("사용자 권한 수정 완료: requesterId={}, userId={}, {} -> {}", requesterId, userId, oldRole, user.getRole());
     return userMapper.toDto(user);
   }
 
