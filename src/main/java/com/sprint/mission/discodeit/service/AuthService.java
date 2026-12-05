@@ -1,9 +1,10 @@
 package com.sprint.mission.discodeit.service;
 
 import com.sprint.mission.discodeit.dto.data.UserDto;
-import com.sprint.mission.discodeit.dto.request.LoginRequest;
+import com.sprint.mission.discodeit.dto.request.UserRoleUpdateRequest;
+
+import java.util.UUID;
 
 public interface AuthService {
-
-  UserDto login(LoginRequest loginRequest);
+    UserDto updateRole(UUID requesterId, UserRoleUpdateRequest request);
 }

@@ -1,37 +1,50 @@
 package com.sprint.mission.discodeit.service.basic;
 
 import com.sprint.mission.discodeit.dto.data.UserDto;
-import com.sprint.mission.discodeit.dto.request.LoginRequest;
+import com.sprint.mission.discodeit.dto.request.UserRoleUpdateRequest;
+import com.sprint.mission.discodeit.entity.Role;
 import com.sprint.mission.discodeit.entity.User;
+import com.sprint.mission.discodeit.exception.user.UserNotFoundException;
 import com.sprint.mission.discodeit.mapper.UserMapper;
 import com.sprint.mission.discodeit.repository.UserRepository;
+import com.sprint.mission.discodeit.security.RoleChangedEvent;
 import com.sprint.mission.discodeit.service.AuthService;
-import java.util.NoSuchElementException;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.UUID;
+
+@Slf4j
 @RequiredArgsConstructor
 @Service
 public class BasicAuthService implements AuthService {
 
   private final UserRepository userRepository;
   private final UserMapper userMapper;
+  private final ApplicationEventPublisher eventPublisher;
 
-  @Transactional(readOnly = true)
+  @PreAuthorize("hasRole('ADMIN')")
+  @Transactional
   @Override
-  public UserDto login(LoginRequest loginRequest) {
-    String username = loginRequest.username();
-    String password = loginRequest.password();
+  public UserDto updateRole(UUID requesterId,UserRoleUpdateRequest request) {
+    UUID userId = request.userId();
+    User user = userRepository.findById(userId)
+            .orElseThrow(() -> UserNotFoundException.withId(userId));
 
-    User user = userRepository.findByUsername(username)
-        .orElseThrow(
-            () -> new NoSuchElementException("User with username " + username + " not found"));
+    Role oldRole = user.getRole();
+    user.updateRole(request.newRole());
 
-    if (!user.getPassword().equals(password)) {
-      throw new IllegalArgumentException("Wrong password");
+    //실제로 권한이 바뀐 경우에만 이벤트 발행 -> 커밋 후 세션 만료 (RoleChangedEventListener)
+    if (oldRole != user.getRole()) {
+      eventPublisher.publishEvent(new RoleChangedEvent(userId, oldRole, user.getRole(), requesterId));
     }
 
+    log.info("사용자 권한 수정 완료: requesterId={}, userId={}, {} -> {}", requesterId, userId, oldRole, user.getRole());
     return userMapper.toDto(user);
   }
+
 }
