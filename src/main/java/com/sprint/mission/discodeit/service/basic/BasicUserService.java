@@ -127,14 +127,6 @@ public class BasicUserService implements UserService {
           throw UserAlreadyExistsException.withUsername(newUsername);
       }
 
-    if (userRepository.existsByEmail(newEmail)) {
-      throw UserAlreadyExistsException.withEmail(newEmail);
-    }
-
-    if (userRepository.existsByUsername(newUsername)) {
-      throw UserAlreadyExistsException.withUsername(newUsername);
-    }
-
     BinaryContent nullableProfile = optionalProfileCreateRequest
         .map(profileRequest -> {
 
