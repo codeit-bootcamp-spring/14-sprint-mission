@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -14,12 +15,15 @@ import org.springframework.web.multipart.MultipartFile;
 
 import com.sprint.mission.discodeit.auth.security.jwt.JwtRegistry;
 import com.sprint.mission.discodeit.binaryContent.domain.BinaryContent;
+import com.sprint.mission.discodeit.binaryContent.event.BinaryContentCreatedEvent;
 import com.sprint.mission.discodeit.binaryContent.repository.BinaryContentRepository;
 import com.sprint.mission.discodeit.binaryContent.storage.BinaryContentStorage;
 import com.sprint.mission.discodeit.common.exception.DuplicateEmailException;
 import com.sprint.mission.discodeit.common.exception.DuplicateUsernameException;
 import com.sprint.mission.discodeit.common.exception.UserNotFoundException;
+import com.sprint.mission.discodeit.notification.event.RoleUpdatedEvent;
 import com.sprint.mission.discodeit.user.application.UserService;
+import com.sprint.mission.discodeit.user.domain.Role;
 import com.sprint.mission.discodeit.user.domain.User;
 import com.sprint.mission.discodeit.user.dto.UserCreateRequestDto;
 import com.sprint.mission.discodeit.user.dto.UserDto;
@@ -42,6 +46,8 @@ public class BasicUserService implements UserService {
     private final UserMapper userMapper;
     private final PasswordEncoder passwordEncoder;
     private final JwtRegistry jwtRegistry;
+
+    private final ApplicationEventPublisher eventPublisher;
 
     @Override
     @Transactional
@@ -67,7 +73,8 @@ public class BasicUserService implements UserService {
                 profile.getContentType());
             binaryContentRepository.save(binaryContent);
             try {
-                binaryContentStorage.put(binaryContent.getId(), profile.getBytes());
+                eventPublisher.publishEvent(
+                    new BinaryContentCreatedEvent(binaryContent.getId(), profile.getBytes()));
             } catch (IOException e) {
                 log.error("사용자 생성 중 프로필 이미지 저장 실패 - username = {}", userRequestDto.username(), e);
                 throw new UncheckedIOException(e);
@@ -125,7 +132,8 @@ public class BasicUserService implements UserService {
             user.updateProfile(binaryContent);
             binaryContentRepository.save(binaryContent);
             try {
-                binaryContentStorage.put(binaryContent.getId(), profile.getBytes());
+                eventPublisher.publishEvent(
+                    new BinaryContentCreatedEvent(binaryContent.getId(), profile.getBytes()));
             } catch (IOException e) {
                 log.error("사용자 수정 중 프로필 이미지 저장 실패 - userId = {}", id, e);
                 throw new UncheckedIOException(e);
@@ -145,7 +153,10 @@ public class BasicUserService implements UserService {
     @PreAuthorize("hasRole('ADMIN')")
     public UserDto updateRole(UserRoleUpdateRequest request) {
         User user = userCheck(request.userId());
+        Role oldRole = user.getRole();
         user.updateRole(request.newRole());
+        eventPublisher.publishEvent(new RoleUpdatedEvent(user.getId(), oldRole, request.newRole()));
+
         jwtRegistry.invalidateJwtInformationByUserId(user.getId());
         log.info("사용자 권한 수정 성공  - userId = {}, role = {}", user.getId(), request.newRole());
 

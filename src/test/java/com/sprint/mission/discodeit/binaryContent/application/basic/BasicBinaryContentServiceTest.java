@@ -6,14 +6,18 @@ import com.sprint.mission.discodeit.binaryContent.dto.BinaryContentDto;
 import com.sprint.mission.discodeit.binaryContent.mapper.BinaryContentMapper;
 import com.sprint.mission.discodeit.binaryContent.repository.BinaryContentRepository;
 import com.sprint.mission.discodeit.binaryContent.storage.BinaryContentStorage;
+import com.sprint.mission.discodeit.binaryContent.event.BinaryContentCreatedEvent;
+import com.sprint.mission.discodeit.binaryContent.domain.BinaryContentStatus;
 import com.sprint.mission.discodeit.common.exception.BinaryContentNotFoundException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.multipart.MultipartFile;
@@ -42,6 +46,8 @@ class BasicBinaryContentServiceTest {
     private BinaryContentStorage binaryContentStorage;
     @Mock
     private BinaryContentMapper binaryContentMapper;
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
 
     @InjectMocks
     private BasicBinaryContentService binaryContentService;
@@ -57,7 +63,7 @@ class BasicBinaryContentServiceTest {
     class Create {
 
         @Test
-        @DisplayName("성공 - 메타데이터를 저장하고 파일을 저장소에 쓴다")
+        @DisplayName("성공 - 메타데이터를 저장하고 BinaryContentCreatedEvent를 발행한다 (기본 상태는 PROCESSING)")
         void create_success() {
             // given
             MockMultipartFile file = new MockMultipartFile("data", "a.png", "image/png", new byte[]{1, 2, 3});
@@ -69,8 +75,14 @@ class BasicBinaryContentServiceTest {
 
             // then
             assertThat(result).isEqualTo(expected);
-            then(binaryContentRepository).should().save(any(BinaryContent.class));
-            then(binaryContentStorage).should().put(any(), eq(new byte[]{1, 2, 3}));
+            ArgumentCaptor<BinaryContent> savedCaptor = ArgumentCaptor.forClass(BinaryContent.class);
+            then(binaryContentRepository).should().save(savedCaptor.capture());
+            assertThat(savedCaptor.getValue().getStatus()).isEqualTo(BinaryContentStatus.PROCESSING);
+            // 파일을 직접 저장하지 않고, 저장할 바이트를 담은 이벤트만 발행한다
+            ArgumentCaptor<BinaryContentCreatedEvent> eventCaptor = ArgumentCaptor.forClass(BinaryContentCreatedEvent.class);
+            then(eventPublisher).should().publishEvent(eventCaptor.capture());
+            assertThat(eventCaptor.getValue().bytes()).isEqualTo(new byte[]{1, 2, 3});
+            then(binaryContentStorage).shouldHaveNoInteractions();
         }
 
         @Test

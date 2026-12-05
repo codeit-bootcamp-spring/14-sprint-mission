@@ -1,8 +1,35 @@
 package com.sprint.mission.discodeit.message.application.basic;
 
+import static org.assertj.core.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.BDDMockito.*;
+import static org.mockito.Mockito.*;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.Spy;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.SliceImpl;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.web.multipart.MultipartFile;
+
 import com.sprint.mission.discodeit.binaryContent.domain.BinaryContent;
+import com.sprint.mission.discodeit.binaryContent.event.BinaryContentCreatedEvent;
 import com.sprint.mission.discodeit.binaryContent.repository.BinaryContentRepository;
-import com.sprint.mission.discodeit.binaryContent.storage.BinaryContentStorage;
 import com.sprint.mission.discodeit.channel.domain.Channel;
 import com.sprint.mission.discodeit.channel.domain.ChannelType;
 import com.sprint.mission.discodeit.channel.repository.ChannelRepository;
@@ -17,35 +44,9 @@ import com.sprint.mission.discodeit.message.dto.MessageDto;
 import com.sprint.mission.discodeit.message.dto.MessageUpdateRequestDto;
 import com.sprint.mission.discodeit.message.mapper.MessageMapper;
 import com.sprint.mission.discodeit.message.repository.MessageRepository;
+import com.sprint.mission.discodeit.notification.event.MessageCreatedEvent;
 import com.sprint.mission.discodeit.user.domain.User;
 import com.sprint.mission.discodeit.user.repository.UserRepository;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Nested;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
-import org.mockito.Spy;
-import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.SliceImpl;
-import org.springframework.mock.web.MockMultipartFile;
-import org.springframework.test.util.ReflectionTestUtils;
-import org.springframework.web.multipart.MultipartFile;
-
-import java.time.Instant;
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.BDDMockito.given;
-import static org.mockito.BDDMockito.then;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
 
 @ExtendWith(MockitoExtension.class)
 class BasicMessageServiceTest {
@@ -59,7 +60,7 @@ class BasicMessageServiceTest {
     @Mock
     private BinaryContentRepository binaryContentRepository;
     @Mock
-    private BinaryContentStorage binaryContentStorage;
+    private ApplicationEventPublisher eventPublisher;
     @Mock
     private MessageMapper messageMapper;
     // 단순 변환 로직이라 실제 객체를 사용
@@ -82,7 +83,8 @@ class BasicMessageServiceTest {
     }
 
     private Message createMessage(UUID id, String content) {
-        Message message = Message.create(null, content, createChannel(UUID.randomUUID()), createUser(UUID.randomUUID()));
+        Message message = Message.create(null, content, createChannel(UUID.randomUUID()),
+            createUser(UUID.randomUUID()));
         ReflectionTestUtils.setField(message, "id", id);
         return message;
     }
@@ -114,31 +116,40 @@ class BasicMessageServiceTest {
             // then
             assertThat(result).isEqualTo(expected);
             then(messageRepository).should().save(any(Message.class));
-            then(binaryContentStorage).shouldHaveNoInteractions();
+            // 첨부파일이 없으니 파일 이벤트는 없고, 알림용 MessageCreatedEvent만 보낸 사람/채널/내용을 담아 발행한다
+            ArgumentCaptor<MessageCreatedEvent> eventCaptor = ArgumentCaptor.forClass(MessageCreatedEvent.class);
+            then(eventPublisher).should().publishEvent(eventCaptor.capture());
+            assertThat(eventCaptor.getValue().channelId()).isEqualTo(channelId);
+            assertThat(eventCaptor.getValue().channelName()).isEqualTo("일반");
+            assertThat(eventCaptor.getValue().authorId()).isEqualTo(authorId);
+            assertThat(eventCaptor.getValue().authorName()).isEqualTo("kim");
+            assertThat(eventCaptor.getValue().content()).isEqualTo(request.content());
         }
 
         @Test
-        @DisplayName("성공 - 첨부파일마다 BinaryContent를 저장하고 파일을 저장한다")
+        @DisplayName("성공 - 첨부파일마다 BinaryContent를 저장하고 BinaryContentCreatedEvent를 발행한다")
         void createMessage_withAttachments_success() {
             // given
             UUID channelId = UUID.randomUUID();
             UUID authorId = UUID.randomUUID();
             MessageCreateRequestDto request = new MessageCreateRequestDto(null, "파일 보냅니다", channelId, authorId);
             List<MultipartFile> attachments = List.of(
-                    new MockMultipartFile("attachments", "a.txt", "text/plain", "a".getBytes()),
-                    new MockMultipartFile("attachments", "b.txt", "text/plain", "b".getBytes()));
+                new MockMultipartFile("attachments", "a.txt", "text/plain", "a".getBytes()),
+                new MockMultipartFile("attachments", "b.txt", "text/plain", "b".getBytes()));
 
             given(channelRepository.findById(channelId)).willReturn(Optional.of(createChannel(channelId)));
             given(userRepository.findById(authorId)).willReturn(Optional.of(createUser(authorId)));
             given(messageMapper.toDto(any(Message.class)))
-                    .willReturn(messageDto(UUID.randomUUID(), "파일 보냅니다", Instant.now()));
+                .willReturn(messageDto(UUID.randomUUID(), "파일 보냅니다", Instant.now()));
 
             // when
             messageService.create(request, attachments);
 
             // then
             then(binaryContentRepository).should(times(2)).save(any(BinaryContent.class));
-            then(binaryContentStorage).should(times(2)).put(any(), any());
+            // 첨부파일마다 이벤트를 하나씩 발행한다 (실제 저장은 커밋 후 리스너가 한다)
+            then(eventPublisher).should(times(2)).publishEvent(any(BinaryContentCreatedEvent.class));
+            then(eventPublisher).should().publishEvent(any(MessageCreatedEvent.class));
             then(messageRepository).should().save(any(Message.class));
         }
 
@@ -152,7 +163,7 @@ class BasicMessageServiceTest {
 
             // when & then
             assertThatThrownBy(() -> messageService.create(request, null))
-                    .isInstanceOf(ChannelNotFoundException.class);
+                .isInstanceOf(ChannelNotFoundException.class);
             then(messageRepository).should(never()).save(any());
         }
 
@@ -168,7 +179,7 @@ class BasicMessageServiceTest {
 
             // when & then
             assertThatThrownBy(() -> messageService.create(request, null))
-                    .isInstanceOf(UserNotFoundException.class);
+                .isInstanceOf(UserNotFoundException.class);
             then(messageRepository).should(never()).save(any());
         }
     }
@@ -205,7 +216,7 @@ class BasicMessageServiceTest {
 
             // when & then
             assertThatThrownBy(() -> messageService.update(messageId, new MessageUpdateRequestDto("수정된 내용")))
-                    .isInstanceOf(MessageNotFoundException.class);
+                .isInstanceOf(MessageNotFoundException.class);
             then(messageMapper).shouldHaveNoInteractions();
         }
     }
@@ -237,7 +248,7 @@ class BasicMessageServiceTest {
 
             // when & then
             assertThatThrownBy(() -> messageService.delete(messageId))
-                    .isInstanceOf(MessageNotFoundException.class);
+                .isInstanceOf(MessageNotFoundException.class);
             then(messageRepository).should(never()).deleteById(any());
         }
     }
@@ -258,7 +269,7 @@ class BasicMessageServiceTest {
             Instant olderAt = Instant.parse("2026-10-06T09:00:00Z");
 
             given(messageRepository.findAllByChannelId(channelId, pageable))
-                    .willReturn(new SliceImpl<>(List.of(newer, older), pageable, true));
+                .willReturn(new SliceImpl<>(List.of(newer, older), pageable, true));
             given(messageMapper.toDto(newer)).willReturn(messageDto(newer.getId(), "최근", newerAt));
             given(messageMapper.toDto(older)).willReturn(messageDto(older.getId(), "이전", olderAt));
 
@@ -283,7 +294,7 @@ class BasicMessageServiceTest {
             Instant messageAt = Instant.parse("2026-10-06T08:00:00Z");
 
             given(messageRepository.findAllByChannelIdAndCreatedAtLessThan(channelId, cursor, pageable))
-                    .willReturn(new SliceImpl<>(List.of(message), pageable, false));
+                .willReturn(new SliceImpl<>(List.of(message), pageable, false));
             given(messageMapper.toDto(message)).willReturn(messageDto(message.getId(), "더 이전", messageAt));
 
             // when
@@ -302,7 +313,7 @@ class BasicMessageServiceTest {
             UUID channelId = UUID.randomUUID();
             Pageable pageable = PageRequest.of(0, 2);
             given(messageRepository.findAllByChannelId(channelId, pageable))
-                    .willReturn(new SliceImpl<>(List.of(), pageable, false));
+                .willReturn(new SliceImpl<>(List.of(), pageable, false));
 
             // when
             PageResponse<MessageDto> result = messageService.findAllByChannelId(channelId, null, pageable);

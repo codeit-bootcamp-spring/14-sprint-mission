@@ -1,23 +1,20 @@
 package com.sprint.mission.discodeit.binaryContent.domain;
 
-import com.sprint.mission.discodeit.common.entity.base.BaseEntity;
+import com.sprint.mission.discodeit.common.entity.BaseUpdatableEntity;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import org.springframework.web.multipart.MultipartFile;
-
-import java.io.Serial;
-import java.io.Serializable;
-import java.time.Instant;
-import java.util.UUID;
 
 @Getter
 @Entity
 @NoArgsConstructor
 @Table(name = "binary_contents")
-public class BinaryContent extends BaseEntity {
+public class BinaryContent extends BaseUpdatableEntity {
 
     @Column(name = "file_name", nullable = false)
     private String fileName;
@@ -28,13 +25,19 @@ public class BinaryContent extends BaseEntity {
     @Column(name = "content_type", nullable = false)
     private String contentType;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false)
+    private BinaryContentStatus status = BinaryContentStatus.PROCESSING;
+
+    public void updateStatus(BinaryContentStatus status) {
+        this.status = status;
+    }
 
     public BinaryContent(String fileName, Long size, String contentType) {
         super();
         this.fileName = fileName;
         this.size = size;
         this.contentType = contentType;
-
     }
 
 }

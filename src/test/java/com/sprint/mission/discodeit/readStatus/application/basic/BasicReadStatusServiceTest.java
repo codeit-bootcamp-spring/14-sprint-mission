@@ -83,7 +83,7 @@ class BasicReadStatusServiceTest {
         @DisplayName("성공 - 읽음 상태를 저장하고 반환한다")
         void create_success() {
             // given
-            ReadStatusDto expected = new ReadStatusDto(UUID.randomUUID(), userId, channelId, lastReadAt);
+            ReadStatusDto expected = new ReadStatusDto(UUID.randomUUID(), userId, channelId, lastReadAt, false);
             given(channelRepository.findById(channelId)).willReturn(Optional.of(createChannel()));
             given(userRepository.findById(userId)).willReturn(Optional.of(createUser()));
             given(readStatusRepository.existsByChannelIdAndUserId(channelId, userId)).willReturn(false);
@@ -140,7 +140,7 @@ class BasicReadStatusServiceTest {
         void find_success() {
             UUID id = UUID.randomUUID();
             ReadStatus readStatus = createReadStatus(id);
-            ReadStatusDto expected = new ReadStatusDto(id, userId, channelId, readStatus.getLastReadTime());
+            ReadStatusDto expected = new ReadStatusDto(id, userId, channelId, readStatus.getLastReadTime(), false);
             given(readStatusRepository.findById(id)).willReturn(Optional.of(readStatus));
             given(readStatusMapper.toDto(readStatus)).willReturn(expected);
 
@@ -164,7 +164,7 @@ class BasicReadStatusServiceTest {
             ReadStatus rs2 = createReadStatus(UUID.randomUUID());
             given(readStatusRepository.findAllByUserId(userId)).willReturn(List.of(rs1, rs2));
             given(readStatusMapper.toDto(any(ReadStatus.class)))
-                    .willReturn(new ReadStatusDto(UUID.randomUUID(), userId, channelId, Instant.now()));
+                    .willReturn(new ReadStatusDto(UUID.randomUUID(), userId, channelId, Instant.now(), false));
 
             assertThat(readStatusService.findAllByUserId(userId)).hasSize(2);
         }
@@ -190,12 +190,31 @@ class BasicReadStatusServiceTest {
             Instant newTime = Instant.parse("2026-10-07T12:00:00Z");
             given(readStatusRepository.findById(id)).willReturn(Optional.of(readStatus));
             given(readStatusMapper.toDto(readStatus))
-                    .willReturn(new ReadStatusDto(id, userId, channelId, newTime));
+                    .willReturn(new ReadStatusDto(id, userId, channelId, newTime, false));
 
-            ReadStatusDto result = readStatusService.update(id, new ReadStatusUpdateRequestDto(newTime));
+            ReadStatusDto result = readStatusService.update(id, new ReadStatusUpdateRequestDto(newTime, null));
 
             assertThat(readStatus.getLastReadTime()).isEqualTo(newTime);
             assertThat(result.lastReadAt()).isEqualTo(newTime);
+        }
+
+        @Test
+        @DisplayName("성공 - 알림 여부만 보내면 알림 여부만 바뀌고 읽은 시간은 그대로다")
+        void update_notificationOnly_success() {
+            UUID id = UUID.randomUUID();
+            ReadStatus readStatus = createReadStatus(id);
+            Instant before = readStatus.getLastReadTime();
+            given(readStatusRepository.findById(id)).willReturn(Optional.of(readStatus));
+
+            // PUBLIC 채널의 기본값은 false
+            assertThat(readStatus.isNotificationEnabled()).isFalse();
+
+            readStatusService.update(id, new ReadStatusUpdateRequestDto(null, true));
+            assertThat(readStatus.isNotificationEnabled()).isTrue();
+            assertThat(readStatus.getLastReadTime()).isEqualTo(before);
+
+            readStatusService.update(id, new ReadStatusUpdateRequestDto(null, false));
+            assertThat(readStatus.isNotificationEnabled()).isFalse();
         }
 
         @Test
@@ -204,7 +223,7 @@ class BasicReadStatusServiceTest {
             UUID id = UUID.randomUUID();
             given(readStatusRepository.findById(id)).willReturn(Optional.empty());
 
-            assertThatThrownBy(() -> readStatusService.update(id, new ReadStatusUpdateRequestDto(Instant.now())))
+            assertThatThrownBy(() -> readStatusService.update(id, new ReadStatusUpdateRequestDto(Instant.now(), null)))
                     .isInstanceOf(ReadStatusNotFoundException.class);
         }
     }

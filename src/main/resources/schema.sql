@@ -4,6 +4,7 @@ DROP TABLE IF EXISTS channels CASCADE;
 DROP TABLE IF EXISTS users CASCADE;
 DROP TABLE IF EXISTS binary_contents CASCADE;
 DROP TABLE IF EXISTS message_attachments CASCADE;
+DROP TABLE IF EXISTS notifications CASCADE;
 
 create table binary_contents
 (
@@ -11,7 +12,9 @@ create table binary_contents
     created_at   timestamptz  not null,
     file_name    varchar(255) not null,
     size         bigint       not null,
-    content_type varchar(100) not null
+    content_type varchar(100) not null,
+    updated_at   timestamptz,
+    status       varchar(20)  not null
 );
 
 create table users
@@ -44,6 +47,7 @@ create table read_statuses
     user_id      UUID        not null references users (id) on DELETE CASCADE,
     channel_id   UUID        not null references channels (id) on DELETE cascade,
     last_read_at timestamptz not null,
+    notification_enabled boolean not null,
     unique (user_id, channel_id)
 );
 
@@ -61,4 +65,13 @@ create table message_attachments
 (
     message_id    UUID not null references messages (id) on delete CASCADE,
     attachment_id UUID not null references binary_contents (id) on DELETE CASCADE
+);
+
+create table notifications
+(
+    id          UUID PRIMARY KEY,
+    created_at  timestamptz  not null,
+    receiver_id UUID         not null references users (id) on delete cascade,
+    title       varchar(255) not null,
+    content     text         not null
 );

@@ -3,7 +3,6 @@ package com.sprint.mission.discodeit.user.application.basic;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.BDDMockito.*;
-import static org.mockito.Mockito.*;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -16,21 +15,25 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.sprint.mission.discodeit.auth.security.jwt.JwtRegistry;
 import com.sprint.mission.discodeit.binaryContent.domain.BinaryContent;
+import com.sprint.mission.discodeit.binaryContent.event.BinaryContentCreatedEvent;
 import com.sprint.mission.discodeit.binaryContent.repository.BinaryContentRepository;
 import com.sprint.mission.discodeit.binaryContent.storage.BinaryContentStorage;
 import com.sprint.mission.discodeit.common.exception.DuplicateEmailException;
 import com.sprint.mission.discodeit.common.exception.DuplicateUsernameException;
 import com.sprint.mission.discodeit.common.exception.UserNotFoundException;
+import com.sprint.mission.discodeit.notification.event.RoleUpdatedEvent;
 import com.sprint.mission.discodeit.user.domain.Role;
 import com.sprint.mission.discodeit.user.domain.User;
 import com.sprint.mission.discodeit.user.dto.UserCreateRequestDto;
 import com.sprint.mission.discodeit.user.dto.UserDto;
+import com.sprint.mission.discodeit.user.dto.UserRoleUpdateRequest;
 import com.sprint.mission.discodeit.user.dto.UserUpdateRequestDto;
 import com.sprint.mission.discodeit.user.mapper.UserMapper;
 import com.sprint.mission.discodeit.user.repository.UserRepository;
@@ -50,6 +53,8 @@ class BasicUserServiceTest {
     private PasswordEncoder passwordEncoder;
     @Mock
     private JwtRegistry jwtRegistry;
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
 
     @InjectMocks
     private BasicUserService userService;
@@ -86,11 +91,11 @@ class BasicUserServiceTest {
             ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
             then(userRepository).should().save(captor.capture());
             assertThat(captor.getValue().getPassword()).isEqualTo(ENCODED_PASSWORD);
-            then(binaryContentStorage).shouldHaveNoInteractions();
+            then(eventPublisher).shouldHaveNoInteractions();
         }
 
         @Test
-        @DisplayName("성공 - 프로필 이미지가 있으면 파일을 저장한다")
+        @DisplayName("성공 - 프로필 이미지가 있으면 메타데이터를 저장하고 BinaryContentCreatedEvent를 발행한다")
         void createUser_withProfile_success() {
             // given
             UserCreateRequestDto request = new UserCreateRequestDto("kim", "kim@test.com", "password1234");
@@ -108,7 +113,12 @@ class BasicUserServiceTest {
 
             // then
             then(binaryContentRepository).should().save(any(BinaryContent.class));
-            then(binaryContentStorage).should().put(any(), eq(new byte[] {1, 2, 3}));
+            // 파일을 직접 저장하지 않고, 저장할 바이트를 담은 이벤트만 발행한다
+            ArgumentCaptor<BinaryContentCreatedEvent> eventCaptor = ArgumentCaptor.forClass(
+                BinaryContentCreatedEvent.class);
+            then(eventPublisher).should().publishEvent(eventCaptor.capture());
+            assertThat(eventCaptor.getValue().bytes()).isEqualTo(new byte[] {1, 2, 3});
+            then(binaryContentStorage).shouldHaveNoInteractions();
             then(userRepository).should().save(any(User.class));
         }
 
@@ -198,6 +208,33 @@ class BasicUserServiceTest {
             assertThatThrownBy(() -> userService.update(userId, request, null))
                 .isInstanceOf(UserNotFoundException.class);
             then(userMapper).shouldHaveNoInteractions();
+        }
+    }
+
+    @Nested
+    @DisplayName("updateRole")
+    class UpdateRole {
+
+        @Test
+        @DisplayName("성공 - 권한을 바꾸고, 바꾸기 전/후 권한을 담은 RoleUpdatedEvent를 발행하고, 기존 토큰을 무효화한다")
+        void updateRole_success() {
+            // given
+            UUID userId = UUID.randomUUID();
+            User user = createUser(userId, "kim", "kim@test.com");
+            Role oldRole = user.getRole();
+            given(userRepository.findById(userId)).willReturn(Optional.of(user));
+
+            // when
+            userService.updateRole(new UserRoleUpdateRequest(userId, Role.CHANNEL_MANAGER));
+
+            // then
+            assertThat(user.getRole()).isEqualTo(Role.CHANNEL_MANAGER);
+            ArgumentCaptor<RoleUpdatedEvent> eventCaptor = ArgumentCaptor.forClass(RoleUpdatedEvent.class);
+            then(eventPublisher).should().publishEvent(eventCaptor.capture());
+            assertThat(eventCaptor.getValue().userId()).isEqualTo(userId);
+            assertThat(eventCaptor.getValue().oldRole()).isEqualTo(oldRole).isNotEqualTo(Role.CHANNEL_MANAGER);
+            assertThat(eventCaptor.getValue().newRole()).isEqualTo(Role.CHANNEL_MANAGER);
+            then(jwtRegistry).should().invalidateJwtInformationByUserId(userId);
         }
     }
 

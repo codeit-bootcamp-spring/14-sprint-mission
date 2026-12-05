@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -15,8 +16,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.sprint.mission.discodeit.binaryContent.domain.BinaryContent;
+import com.sprint.mission.discodeit.binaryContent.event.BinaryContentCreatedEvent;
 import com.sprint.mission.discodeit.binaryContent.repository.BinaryContentRepository;
-import com.sprint.mission.discodeit.binaryContent.storage.BinaryContentStorage;
 import com.sprint.mission.discodeit.channel.domain.Channel;
 import com.sprint.mission.discodeit.channel.repository.ChannelRepository;
 import com.sprint.mission.discodeit.common.dto.PageResponse;
@@ -31,6 +32,7 @@ import com.sprint.mission.discodeit.message.dto.MessageDto;
 import com.sprint.mission.discodeit.message.dto.MessageUpdateRequestDto;
 import com.sprint.mission.discodeit.message.mapper.MessageMapper;
 import com.sprint.mission.discodeit.message.repository.MessageRepository;
+import com.sprint.mission.discodeit.notification.event.MessageCreatedEvent;
 import com.sprint.mission.discodeit.user.domain.User;
 import com.sprint.mission.discodeit.user.repository.UserRepository;
 
@@ -46,9 +48,9 @@ public class BasicMessageService implements MessageService {
     private final ChannelRepository channelRepository;
     private final UserRepository userRepository;
     private final BinaryContentRepository binaryContentRepository;
-    private final BinaryContentStorage binaryContentStorage;
     private final MessageMapper messageMapper;
     private final PageResponseMapper pageResponseMapper;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Override
     @Transactional
@@ -72,7 +74,8 @@ public class BasicMessageService implements MessageService {
                     file.getContentType());
                 binaryContentRepository.save(binaryContent);
                 try {
-                    binaryContentStorage.put(binaryContent.getId(), file.getBytes());
+                    eventPublisher.publishEvent(
+                        new BinaryContentCreatedEvent(binaryContent.getId(), file.getBytes()));
                 } catch (IOException e) {
                     log.error("메시지 첨부파일 저장 실패 - fileName = {}", file.getOriginalFilename(), e);
                     throw new UncheckedIOException(e);
@@ -83,6 +86,8 @@ public class BasicMessageService implements MessageService {
 
         Message message = Message.create(attachmentList, request.content(), channel, author);
         messageRepository.save(message);
+        eventPublisher.publishEvent(new MessageCreatedEvent(
+            channel.getId(), channel.getName(), author.getId(), author.getUserName(), message.getContent()));
         log.info("메시지 생성 성공 - messageId = {}, channelId = {}, attachments = {}",
             message.getId(), channel.getId(), attachmentList.size());
         return messageMapper.toDto(message);

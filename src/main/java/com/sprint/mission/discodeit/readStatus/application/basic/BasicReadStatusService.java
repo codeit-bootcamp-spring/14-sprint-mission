@@ -1,25 +1,29 @@
 package com.sprint.mission.discodeit.readStatus.application.basic;
 
+import java.util.List;
+import java.util.UUID;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
 import com.sprint.mission.discodeit.channel.domain.Channel;
-import com.sprint.mission.discodeit.readStatus.dto.*;
-import com.sprint.mission.discodeit.readStatus.domain.ReadStatus;
+import com.sprint.mission.discodeit.channel.repository.ChannelRepository;
+import com.sprint.mission.discodeit.common.exception.ChannelNotFoundException;
 import com.sprint.mission.discodeit.common.exception.DuplicateReadStatusException;
 import com.sprint.mission.discodeit.common.exception.ReadStatusNotFoundException;
-import com.sprint.mission.discodeit.common.exception.ChannelNotFoundException;
 import com.sprint.mission.discodeit.common.exception.UserNotFoundException;
-import com.sprint.mission.discodeit.channel.repository.ChannelRepository;
+import com.sprint.mission.discodeit.readStatus.application.ReadStatusService;
+import com.sprint.mission.discodeit.readStatus.domain.ReadStatus;
+import com.sprint.mission.discodeit.readStatus.dto.ReadStatusCreateRequestDto;
+import com.sprint.mission.discodeit.readStatus.dto.ReadStatusDto;
+import com.sprint.mission.discodeit.readStatus.dto.ReadStatusUpdateRequestDto;
 import com.sprint.mission.discodeit.readStatus.mapper.ReadStatusMapper;
 import com.sprint.mission.discodeit.readStatus.repository.ReadStatusRepository;
 import com.sprint.mission.discodeit.user.domain.User;
 import com.sprint.mission.discodeit.user.repository.UserRepository;
-import com.sprint.mission.discodeit.readStatus.application.ReadStatusService;
+
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
-import java.util.List;
-import java.util.UUID;
 
 @Slf4j
 @Service
@@ -51,14 +55,16 @@ public class BasicReadStatusService implements ReadStatusService {
             throw new DuplicateReadStatusException(request.userId(), request.channelId());
         }
 
-        User user = userRepository.findById(request.userId()).orElseThrow(() -> new UserNotFoundException(request.userId()));
-        Channel channel = channelRepository.findById(request.channelId()).orElseThrow(() -> new ChannelNotFoundException(request.channelId()));
+        User user = userRepository.findById(request.userId())
+            .orElseThrow(() -> new UserNotFoundException(request.userId()));
+        Channel channel = channelRepository.findById(request.channelId())
+            .orElseThrow(() -> new ChannelNotFoundException(request.channelId()));
 
         ReadStatus readStatus = ReadStatus.create(user, channel, request.lastReadAt());
         readStatusRepository.save(readStatus);
 
         log.info("읽음 상태 생성 성공 - readStatusId = {}, userId = {}, channelId = {}",
-                readStatus.getId(), request.userId(), request.channelId());
+            readStatus.getId(), request.userId(), request.channelId());
         return readStatusMapper.toDto(readStatus);
     }
 
@@ -75,8 +81,8 @@ public class BasicReadStatusService implements ReadStatusService {
     @Transactional(readOnly = true)
     public List<ReadStatusDto> findAllByUserId(UUID userId) {
         List<ReadStatusDto> readStatuses = readStatusRepository.findAllByUserId(userId).stream()
-                .map(readStatusMapper::toDto)
-                .toList();
+            .map(readStatusMapper::toDto)
+            .toList();
         log.debug("사용자별 읽음 상태 목록 조회 성공 - userId = {}, count = {}", userId, readStatuses.size());
         return readStatuses;
     }
@@ -86,8 +92,13 @@ public class BasicReadStatusService implements ReadStatusService {
     public ReadStatusDto update(UUID id, ReadStatusUpdateRequestDto request) {
 
         ReadStatus readStatus = check(id);
-        readStatus.updateTime(request.newLastReadAt());
-//        readStatusRepository.update(readStatus); 변경 감지
+        if (request.newLastReadAt() != null) {
+            readStatus.updateTime(request.newLastReadAt());
+        }
+        if (request.newNotificationEnabled() != null) {
+            readStatus.updateNotificationEnabled(request.newNotificationEnabled());
+        }
+        //        readStatusRepository.update(readStatus); 변경 감지
 
         // 메시지를 읽을 때마다 호출되는 잦은 갱신이라 debug
         log.debug("읽음 상태 수정 성공 - readStatusId = {}", id);
