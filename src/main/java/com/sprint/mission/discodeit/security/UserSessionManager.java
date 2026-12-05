@@ -32,8 +32,8 @@ public class UserSessionManager {
                 .anyMatch(principal -> !sessionRegistry.getAllSessions(principal, false).isEmpty());
     }
 
-    /** 해당 사용자의 모든 세션을 만료시킵니다. (다음 사용자부터 401) */
-    public void exprieSessions(UUID userId) {
+    /** 해당 사용자의 모든 세션을 만료시킵니다. (다음 요청부터 401) */
+    public void expireSessions(UUID userId) {
         principalsOf(userId)
                 .flatMap(principal -> sessionRegistry.getAllSessions(principal, false).stream())
                 .forEach(SessionInformation::expireNow);
