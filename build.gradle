@@ -66,6 +66,11 @@ dependencies {
 
     implementation 'com.nimbusds:nimbus-jose-jwt:10.3'
 
+    implementation 'org.springframework.boot:spring-boot-starter-aspectj'
+
+    implementation 'org.springframework.boot:spring-boot-starter-cache'
+    implementation 'com.github.ben-manes.caffeine:caffeine'
+
 }
 dependencyManagement {
     imports {

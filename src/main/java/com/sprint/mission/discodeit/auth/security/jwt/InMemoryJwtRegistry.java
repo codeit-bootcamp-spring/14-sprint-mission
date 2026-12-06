@@ -6,6 +6,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -22,6 +23,7 @@ public class InMemoryJwtRegistry implements JwtRegistry {
     }
 
     @Override
+    @CacheEvict(value = "users", allEntries = true)
     public void registerJwtInformation(JwtInformation jwtInformation) {
         Queue<JwtInformation> queue = origin.computeIfAbsent(
             jwtInformation.userDto().id(), id -> new ConcurrentLinkedQueue<>());
@@ -32,6 +34,7 @@ public class InMemoryJwtRegistry implements JwtRegistry {
     }
 
     @Override
+    @CacheEvict(value = "users", allEntries = true)
     public void invalidateJwtInformationByUserId(UUID userId) {
         origin.remove(userId);
     }
@@ -66,6 +69,7 @@ public class InMemoryJwtRegistry implements JwtRegistry {
 
     @Override
     @Scheduled(fixedDelay = 1000 * 60 * 5)
+    @CacheEvict(value = "users", allEntries = true)
     public void clearExpiredJwtInformation() {
         origin.values().forEach(queue ->
             queue.removeIf(info -> !jwtTokenProvider.validate(info.refreshToken())));

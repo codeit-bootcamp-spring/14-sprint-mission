@@ -3,6 +3,8 @@ package com.sprint.mission.discodeit.notification.service;
 import java.util.List;
 import java.util.UUID;
 
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,6 +22,7 @@ public class NotificationService {
     private final NotificationRepository notificationRepository;
 
     @Transactional(readOnly = true)
+    @Cacheable(value = "notifications", key = "#receiverId")
     public List<NotificationDto> findAll(UUID receiverId) {
         return notificationRepository.findAllByReceiverIdOrderByCreatedAtDesc(receiverId).stream()
             .map(n -> new NotificationDto(n.getId(), n.getCreatedAt(), n.getReceiverId(), n.getTitle(), n.getContent()))
@@ -27,6 +30,7 @@ public class NotificationService {
     }
 
     @Transactional
+    @CacheEvict(value = "notifications", key = "#requesterId")
     public void delete(UUID notificationId, UUID requesterId) {
         Notification notification = notificationRepository.findById(notificationId)
             .orElseThrow(NotificationNotFoundException::new);           // 없으면 404

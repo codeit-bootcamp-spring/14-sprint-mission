@@ -21,6 +21,14 @@ spring:
     properties:
       hibernate:
         default_batch_fetch_size: 100
+  cache:
+    type: caffeine
+    cache-names: channels, notifications, users
+    caffeine:
+      spec: >
+        maximumSize=100,
+        expireAfterAccess=600s,
+        recordStats
 
 discodeit:
   admin:
@@ -50,9 +58,12 @@ management:
   endpoints:
     web:
       exposure:
-        include: health, info, metrics, loggers
+        include: health, info, metrics, loggers, caches
   info:
     env:
+      enabled: true
+  observations:
+    annotations:
       enabled: true
 
 info:

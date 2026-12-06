@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
@@ -54,6 +55,7 @@ public class BasicMessageService implements MessageService {
 
     @Override
     @Transactional
+    @CacheEvict(value = "channels", allEntries = true)
     public MessageDto create(MessageCreateRequestDto request, List<MultipartFile> attachments) {
 
         Channel channel = channelRepository.findById(request.channelId()).orElseThrow(() -> {

@@ -9,6 +9,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.cache.CacheManager;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
@@ -53,6 +54,18 @@ abstract class IntegrationTestSupport {
      * AdminInitializer가 애플리케이션 시작 시 만든 어드민 계정을 테스트 트랜잭션 안에서 지운다.
      * 각 테스트는 "사용자가 없는 상태"에서 시작하고, 테스트가 끝나면 롤백되어 어드민 계정은 복구된다.
      */
+    @Autowired
+    private CacheManager testCacheManager;
+
+    /**
+     * 캐시는 트랜잭션이 롤백돼도 남는다. 앞 테스트가 캐시에 넣은(이미 롤백된) 목록을
+     * 다음 테스트가 받지 않도록 테스트마다 캐시를 비우고 시작한다.
+     */
+    @BeforeEach
+    void clearCaches() {
+        testCacheManager.getCacheNames().forEach(name -> testCacheManager.getCache(name).clear());
+    }
+
     @BeforeEach
     void clearInitialUsers() {
         initialDataUserRepository.deleteAll();

@@ -1,8 +1,12 @@
 package com.sprint.mission.discodeit.binaryContent.storage;
 
-import com.sprint.mission.discodeit.binaryContent.dto.BinaryContentDto;
-import jakarta.annotation.PostConstruct;
-import lombok.extern.slf4j.Slf4j;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.UUID;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.io.InputStreamResource;
@@ -12,12 +16,10 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.UncheckedIOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.UUID;
+import com.sprint.mission.discodeit.binaryContent.dto.BinaryContentDto;
+
+import jakarta.annotation.PostConstruct;
+import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 @Component
@@ -37,6 +39,7 @@ public class LocalBinaryContentStorage implements BinaryContentStorage {
 
     @Override
     public UUID put(UUID binaryContentId, byte[] bytes) {
+
         Path path = resolvePath(binaryContentId);
         try {
             Files.write(path, bytes);
@@ -67,10 +70,10 @@ public class LocalBinaryContentStorage implements BinaryContentStorage {
         Resource resource = new InputStreamResource(is);
 
         return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + dto.fileName() + "\"")
-                .contentType(MediaType.parseMediaType(dto.contentType()))
-                .contentLength(dto.size())
-                .body(resource);
+            .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + dto.fileName() + "\"")
+            .contentType(MediaType.parseMediaType(dto.contentType()))
+            .contentLength(dto.size())
+            .body(resource);
     }
 
     private Path resolvePath(UUID binaryContentId) {

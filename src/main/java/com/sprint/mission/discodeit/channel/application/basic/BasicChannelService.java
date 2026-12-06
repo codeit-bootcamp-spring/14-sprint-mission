@@ -5,6 +5,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -45,6 +47,7 @@ public class BasicChannelService implements ChannelService {
     @Override
     @Transactional
     @PreAuthorize("hasRole('CHANNEL_MANAGER')")
+    @CacheEvict(value = "channels", allEntries = true)
     public ChannelDto publicCreate(PublicChannelCreateRequest request) {
         Channel channel = request.toEntity();
 
@@ -53,6 +56,7 @@ public class BasicChannelService implements ChannelService {
 
     @Override
     @Transactional
+    @CacheEvict(value = "channels", allEntries = true)
     public ChannelDto privateCreate(PrivateChannelCreateRequest request) {
         Channel channel = request.toEntity();
 
@@ -89,6 +93,7 @@ public class BasicChannelService implements ChannelService {
     // 특정 유저가 볼 수 있는 채널 조회
     @Override
     @Transactional(readOnly = true)
+    @Cacheable(value = "channels", key = "#userId")
     public List<ChannelDto> findAllByUserId(UUID userId) {
         List<ChannelDto> channels = channelRepository.findAllVisibleTo(userId);
         log.debug("사용자별 채널 목록 조회 성공 - userId = {}, count = {}", userId, channels.size());
@@ -98,6 +103,7 @@ public class BasicChannelService implements ChannelService {
     @Override
     @Transactional
     @PreAuthorize("hasRole('CHANNEL_MANAGER')")
+    @CacheEvict(value = "channels", allEntries = true)
     public ChannelDto update(UUID id, ChannelUpdateRequestDto request) {
         Channel channel = channelCheck(id);
         if (channel.getChannelType() == ChannelType.PRIVATE) {
@@ -119,6 +125,7 @@ public class BasicChannelService implements ChannelService {
     @Override
     @Transactional
     @PreAuthorize("hasRole('CHANNEL_MANAGER')")
+    @CacheEvict(value = "channels", allEntries = true)
     public void delete(UUID id) {
 
         //        messageRepository.deleteByChannelId(id);  cascade 처리

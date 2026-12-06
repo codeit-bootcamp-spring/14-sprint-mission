@@ -20,12 +20,15 @@ import com.sprint.mission.discodeit.channel.domain.Channel;
 import com.sprint.mission.discodeit.channel.domain.ChannelType;
 import com.sprint.mission.discodeit.notification.domain.Notification;
 import com.sprint.mission.discodeit.notification.event.MessageCreatedEvent;
+import com.sprint.mission.discodeit.notification.event.NotificationRequiredEventListener;
 import com.sprint.mission.discodeit.notification.event.RoleUpdatedEvent;
+import com.sprint.mission.discodeit.notification.event.S3UploadFailedEvent;
 import com.sprint.mission.discodeit.notification.repository.NotificationRepository;
 import com.sprint.mission.discodeit.readStatus.domain.ReadStatus;
 import com.sprint.mission.discodeit.readStatus.repository.ReadStatusRepository;
 import com.sprint.mission.discodeit.user.domain.Role;
 import com.sprint.mission.discodeit.user.domain.User;
+import com.sprint.mission.discodeit.user.repository.UserRepository;
 
 @ExtendWith(MockitoExtension.class)
 class NotificationRequiredEventListenerTest {
@@ -34,6 +37,8 @@ class NotificationRequiredEventListenerTest {
     private ReadStatusRepository readStatusRepository;
     @Mock
     private NotificationRepository notificationRepository;
+    @Mock
+    private UserRepository userRepository;
 
     @InjectMocks
     private NotificationRequiredEventListener listener;
@@ -97,5 +102,40 @@ class NotificationRequiredEventListenerTest {
         assertThat(captor.getValue().getReceiverId()).isEqualTo(userId);
         assertThat(captor.getValue().getTitle()).isEqualTo("권한이 변경되었습니다.");
         assertThat(captor.getValue().getContent()).isEqualTo("USER -> CHANNEL_MANAGER");
+    }
+
+    @Test
+    @DisplayName("S3 업로드 실패 - 관리자 전원에게 작업 이름을 제목으로, Request ID/BinaryContentId/실패 이유를 내용으로 알림을 만든다")
+    void onS3UploadFailed() {
+        UUID binaryContentId = UUID.randomUUID();
+        User admin1 = User.create("admin-one", "admin1@test.com", "password1234");
+        User admin2 = User.create("admin-two", "admin2@test.com", "password1234");
+        UUID admin1Id = UUID.randomUUID();
+        UUID admin2Id = UUID.randomUUID();
+        ReflectionTestUtils.setField(admin1, "id", admin1Id);
+        ReflectionTestUtils.setField(admin2, "id", admin2Id);
+        given(userRepository.findAllByRole(Role.ADMIN)).willReturn(List.of(admin1, admin2));
+
+        listener.on(new S3UploadFailedEvent(binaryContentId, "req-1234", "S3 연결 실패"));
+
+        then(notificationRepository).should().saveAll(notificationsCaptor.capture());
+        List<Notification> saved = notificationsCaptor.getValue();
+        assertThat(saved).extracting(Notification::getReceiverId).containsExactlyInAnyOrder(admin1Id, admin2Id);
+        assertThat(saved).allSatisfy(notification -> {
+            assertThat(notification.getTitle()).isEqualTo("S3 파일 업로드 실패");
+            assertThat(notification.getContent()).isEqualTo(
+                "RequestId: req-1234\nBinaryContentId: " + binaryContentId + "\nError: S3 연결 실패");
+        });
+    }
+
+    @Test
+    @DisplayName("S3 업로드 실패 - 관리자가 한 명도 없으면 알림을 만들지 않는다")
+    void onS3UploadFailed_noAdmin() {
+        given(userRepository.findAllByRole(Role.ADMIN)).willReturn(List.of());
+
+        listener.on(new S3UploadFailedEvent(UUID.randomUUID(), "req-1234", "S3 연결 실패"));
+
+        then(notificationRepository).should().saveAll(notificationsCaptor.capture());
+        assertThat(notificationsCaptor.getValue()).isEmpty();
     }
 }

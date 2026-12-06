@@ -6,6 +6,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -51,6 +53,7 @@ public class BasicUserService implements UserService {
 
     @Override
     @Transactional
+    @CacheEvict(value = "users", allEntries = true)
     public UserDto create(UserCreateRequestDto userRequestDto, MultipartFile profile) {
 
         //findByUsername, findByEmail 구현하기
@@ -110,6 +113,7 @@ public class BasicUserService implements UserService {
     }
 
     @Override
+    @Cacheable("users")
     @Transactional(readOnly = true)
     public List<UserDto> findAll() {
 
@@ -121,6 +125,7 @@ public class BasicUserService implements UserService {
     @Override
     @Transactional
     @PreAuthorize("#id == principal.userDto.id")
+    @CacheEvict(value = "users", allEntries = true)
     public UserDto update(UUID id, UserUpdateRequestDto userUpdateRequestDto, MultipartFile profile) {
         User user = userCheck(id);
         // 사진이 있으면
@@ -151,6 +156,7 @@ public class BasicUserService implements UserService {
     @Override
     @Transactional
     @PreAuthorize("hasRole('ADMIN')")
+    @CacheEvict(value = "users", allEntries = true)
     public UserDto updateRole(UserRoleUpdateRequest request) {
         User user = userCheck(request.userId());
         Role oldRole = user.getRole();
@@ -166,6 +172,7 @@ public class BasicUserService implements UserService {
     @Override
     @Transactional
     @PreAuthorize("#id == principal.userDto.id")
+    @CacheEvict(value = "users", allEntries = true)
     public void delete(UUID id) {
         User user = userCheck(id);
         // 프로필 삭제

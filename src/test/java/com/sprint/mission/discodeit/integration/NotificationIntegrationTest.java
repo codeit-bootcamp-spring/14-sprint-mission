@@ -2,6 +2,7 @@ package com.sprint.mission.discodeit.integration;
 
 import com.sprint.mission.discodeit.auth.security.DiscodeitUserDetails;
 import com.sprint.mission.discodeit.channel.domain.Channel;
+import com.sprint.mission.discodeit.common.AsyncTestUtils;
 import com.sprint.mission.discodeit.channel.domain.ChannelType;
 import com.sprint.mission.discodeit.channel.repository.ChannelRepository;
 import com.sprint.mission.discodeit.message.application.MessageService;
@@ -23,6 +24,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.core.task.TaskExecutor;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
@@ -74,11 +76,14 @@ class NotificationIntegrationTest {
     private NotificationRepository notificationRepository;
     @Autowired
     private PlatformTransactionManager transactionManager;
+    @Autowired
+    private TaskExecutor taskExecutor;
 
     private final List<UUID> createdUserIds = new ArrayList<>();
 
     @AfterEach
     void cleanUp() {
+        awaitAsync();
         notificationRepository.deleteAll();
         messageRepository.deleteAll();
         readStatusRepository.deleteAll();
@@ -87,6 +92,11 @@ class NotificationIntegrationTest {
     }
 
     // ===== 사전 데이터 =====
+
+    /** 알림은 @Async 리스너가 만들기 때문에, 확인하기 전에 비동기 작업이 끝나길 기다린다 */
+    private void awaitAsync() {
+        AsyncTestUtils.awaitIdle(taskExecutor);
+    }
 
     private User createUser(String name) {
         String unique = name + "-" + UUID.randomUUID().toString().substring(0, 8);
@@ -105,6 +115,7 @@ class NotificationIntegrationTest {
 
     private void sendMessage(Channel channel, User author, String content) {
         messageService.create(new MessageCreateRequestDto(null, content, channel.getId(), author.getId()), null);
+        awaitAsync();
     }
 
     private List<Notification> notificationsOf(User user) {
@@ -229,6 +240,7 @@ class NotificationIntegrationTest {
                 sendMessage(channel, kim, "취소될 메시지");
                 status.setRollbackOnly();
             });
+            awaitAsync();
 
             assertThat(messageRepository.count()).isZero();
             assertThat(notificationsOf(lee)).isEmpty();
@@ -252,6 +264,7 @@ class NotificationIntegrationTest {
                                     {"userId": "%s", "newRole": "CHANNEL_MANAGER"}
                                     """.formatted(kim.getId())))
                     .andExpect(status().isOk());
+            awaitAsync();
 
             assertThat(notificationsOf(lee)).isEmpty();
             assertThat(notificationsOf(kim)).hasSize(1);
