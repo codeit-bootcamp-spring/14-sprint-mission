@@ -1,26 +1,25 @@
 package com.sprint.mission.discodeit.user.mapper;
 
-import com.sprint.mission.discodeit.binaryContent.dto.BinaryContentDto;
+import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
+import org.springframework.beans.factory.annotation.Autowired;
+
+import com.sprint.mission.discodeit.auth.security.jwt.JwtRegistry;
 import com.sprint.mission.discodeit.binaryContent.mapper.BinaryContentMapper;
 import com.sprint.mission.discodeit.user.domain.User;
 import com.sprint.mission.discodeit.user.dto.UserDto;
-import lombok.RequiredArgsConstructor;
-import org.mapstruct.Mapper;
-import org.springframework.stereotype.Component;
 
-@Component
-@RequiredArgsConstructor
-public class UserMapper {
+@Mapper(componentModel = "spring", uses = BinaryContentMapper.class)
+public abstract class UserMapper {
 
-    private final BinaryContentMapper binaryContentMapper;
+    @Autowired
+    protected JwtRegistry jwtRegistry;
 
-    public UserDto toDto(User user){
-        return new UserDto(
-                user.getId(),
-                user.getUserName(),
-                user.getEmail(),
-                binaryContentMapper.toDto(user.getProfile()),
-                user.getUserStatus().isOnline()
-        );
+    @Mapping(target = "username", source = "userName")
+    @Mapping(target = "online", expression = "java(isOnline(user))")
+    public abstract UserDto toDto(User user);
+
+    protected boolean isOnline(User user) {
+        return jwtRegistry.hasActiveJwtInformationByUserId(user.getId());
     }
 }
