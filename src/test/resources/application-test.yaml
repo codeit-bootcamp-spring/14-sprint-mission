@@ -11,6 +11,11 @@ spring:
     properties:
       hibernate:
         format_sql: true
+  cache:
+    type: caffeine   # 테스트에는 Redis 서버가 없으므로 앱 메모리 캐시(Caffeine)를 쓴다. @Cacheable/@CacheEvict 동작은 동일
+  kafka:
+    listener:
+      auto-startup: false   # 테스트에는 Kafka 브로커가 없으므로 토픽 구독을 시작하지 않는다 (InMemoryKafkaTestConfig가 대신 전달)
   sql:
     init:
       mode: never   # schema.sql은 PostgreSQL 문법이라 테스트에서는 실행하지 않음

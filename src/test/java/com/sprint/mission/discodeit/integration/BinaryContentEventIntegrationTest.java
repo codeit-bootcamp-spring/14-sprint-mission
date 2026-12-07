@@ -130,6 +130,18 @@ class BinaryContentEventIntegrationTest {
     }
 
     @Test
+    @DisplayName("응답 - 생성 직후 응답의 status는 PROCESSING이고, 업로드가 끝난 뒤 조회하면 SUCCESS다 (화면은 이 값이 SUCCESS일 때만 파일을 내려받는다)")
+    void dto_containsStatus() {
+        BinaryContentDto created = binaryContentService.create(new BinaryContentCreateRequestDto(file(new byte[]{1})));
+        createdBinaryContentIds.add(created.id());
+
+        assertThat(created.status()).isEqualTo(BinaryContentStatus.PROCESSING);
+
+        awaitAsync();
+        assertThat(binaryContentService.find(created.id()).status()).isEqualTo(BinaryContentStatus.SUCCESS);
+    }
+
+    @Test
     @DisplayName("실패 - 저장소가 계속 실패하면 처음 1번 + 재시도 3번(총 4번) 시도한 뒤 상태가 FAIL이 되고, 메타데이터와 API 응답은 그대로 남는다")
     void create_storageFails() {
         given(binaryContentStorage.put(any(), any())).willThrow(new RuntimeException("S3 연결 실패"));

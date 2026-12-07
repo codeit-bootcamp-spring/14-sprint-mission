@@ -22,6 +22,7 @@ import org.junit.jupiter.api.condition.EnabledIf;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
+import com.sprint.mission.discodeit.binaryContent.domain.BinaryContentStatus;
 import com.sprint.mission.discodeit.binaryContent.dto.BinaryContentDto;
 import com.sprint.mission.discodeit.common.exception.BinaryContentNotFoundException;
 
@@ -105,7 +106,7 @@ class S3BinaryContentStorageTest {
         byte[] content = "hello discodeit".getBytes(StandardCharsets.UTF_8);
         storage.put(binaryContentId, content);
         BinaryContentDto dto = new BinaryContentDto(
-            binaryContentId, "테스트 파일.txt", (long)content.length, "text/plain");
+            binaryContentId, "테스트 파일.txt", (long)content.length, "text/plain", BinaryContentStatus.SUCCESS);
 
         ResponseEntity<?> response = storage.download(dto);
 

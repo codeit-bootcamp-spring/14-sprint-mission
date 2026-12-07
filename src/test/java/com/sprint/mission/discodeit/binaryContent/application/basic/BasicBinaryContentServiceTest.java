@@ -67,7 +67,7 @@ class BasicBinaryContentServiceTest {
         void create_success() {
             // given
             MockMultipartFile file = new MockMultipartFile("data", "a.png", "image/png", new byte[]{1, 2, 3});
-            BinaryContentDto expected = new BinaryContentDto(UUID.randomUUID(), "a.png", 3L, "image/png");
+            BinaryContentDto expected = new BinaryContentDto(UUID.randomUUID(), "a.png", 3L, "image/png", BinaryContentStatus.PROCESSING);
             given(binaryContentMapper.toDto(any(BinaryContent.class))).willReturn(expected);
 
             // when
@@ -112,7 +112,7 @@ class BasicBinaryContentServiceTest {
         void find_success() {
             UUID id = UUID.randomUUID();
             BinaryContent binaryContent = createBinaryContent(id);
-            BinaryContentDto expected = new BinaryContentDto(id, "a.png", 3L, "image/png");
+            BinaryContentDto expected = new BinaryContentDto(id, "a.png", 3L, "image/png", BinaryContentStatus.SUCCESS);
             given(binaryContentRepository.findById(id)).willReturn(Optional.of(binaryContent));
             given(binaryContentMapper.toDto(binaryContent)).willReturn(expected);
 
@@ -142,7 +142,7 @@ class BasicBinaryContentServiceTest {
             given(binaryContentRepository.findAllByIdIn(List.of(id1, id2)))
                     .willReturn(List.of(createBinaryContent(id1), createBinaryContent(id2)));
             given(binaryContentMapper.toDto(any(BinaryContent.class)))
-                    .willReturn(new BinaryContentDto(UUID.randomUUID(), "a.png", 3L, "image/png"));
+                    .willReturn(new BinaryContentDto(UUID.randomUUID(), "a.png", 3L, "image/png", BinaryContentStatus.PROCESSING));
 
             assertThat(binaryContentService.findAllByIdIn(List.of(id1, id2))).hasSize(2);
         }
