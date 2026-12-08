@@ -1,5 +1,6 @@
 package com.sprint.mission.discodeit.core.application.message.service;
 
+import com.sprint.mission.discodeit.core.application.binarycontent.port.out.BinaryContentEventPublisher;
 import com.sprint.mission.discodeit.core.application.binarycontent.port.out.BinaryContentStoragePort;
 import com.sprint.mission.discodeit.core.application.binarycontent.port.in.dto.request.CreateBinaryContentCommand;
 import com.sprint.mission.discodeit.core.application.channel.port.out.ChannelPort;
@@ -13,6 +14,7 @@ import com.sprint.mission.discodeit.core.application.user.port.out.UserPort;
 import com.sprint.mission.discodeit.core.common.annotation.ApplicationService;
 import com.sprint.mission.discodeit.core.common.log.MutationLog;
 import com.sprint.mission.discodeit.core.domain.binaryContent.BinaryContent;
+import com.sprint.mission.discodeit.core.domain.binaryContent.BinaryContentCreatedEvent;
 import com.sprint.mission.discodeit.core.domain.channel.Channel;
 import com.sprint.mission.discodeit.core.domain.message.Message;
 import com.sprint.mission.discodeit.core.domain.user.User;
@@ -33,8 +35,9 @@ public class MessageApplication implements MessageUseCase {
     private final ChannelPort channels;
     private final UserPort users;
     private final ReadStatusPort readStatuses;
-    private final BinaryContentStoragePort binaryContentsStorage;
     private final MessageResultAssembler messageResultAssembler;
+    private final BinaryContentEventPublisher binaryContentEventPublisher;
+
 
     @Override
     @PreAuthorize("principal.userId == #userId")
@@ -58,18 +61,20 @@ public class MessageApplication implements MessageUseCase {
                 )
         );
 
-        saveCreatedAttachments(createdAttachments, createFileCommands);
-
+        publishBinaryContentCreatedEvents(createFileCommands, createdAttachments);
         return messageResultAssembler.toResult(created);
     }
 
-    private void saveCreatedAttachments(List<BinaryContent> createdAttachments, List<CreateBinaryContentCommand> createFileCommands) {
-        if (Objects.nonNull(createFileCommands) && !createFileCommands.isEmpty()) {
-            for (int i = 0; i < createFileCommands.size(); i++) {
-                UUID id = createdAttachments.get(i).getId();
-                byte[] content = createFileCommands.get(i).content();
-                binaryContentsStorage.put(id, content);
-            }
+    private void publishBinaryContentCreatedEvents(List<CreateBinaryContentCommand> createFileCommands, List<BinaryContent> createdAttachments) {
+        for (int i = 0; i < createFileCommands.size(); i++) {
+            BinaryContent attachment = createdAttachments.get(i);
+            CreateBinaryContentCommand command = createFileCommands.get(i);
+            binaryContentEventPublisher.publish(
+                    BinaryContentCreatedEvent.of(
+                            attachment.getId(),
+                            command.content()
+                    )
+            );
         }
     }
 
@@ -97,10 +102,10 @@ public class MessageApplication implements MessageUseCase {
             PageQuery pageQuery
     ) {
         PageResult<Message, Instant> page = messages.findAllByChannelId(
-                        channelId,
-                        Optional.ofNullable(cursor).orElse(Instant.now(Clock.systemDefaultZone())),
-                        pageQuery
-                );
+                channelId,
+                Optional.ofNullable(cursor).orElse(Instant.now(Clock.systemDefaultZone())),
+                pageQuery
+        );
         return page.mapAll(messageResultAssembler::toResults);
     }
 
