@@ -1,21 +1,21 @@
 package com.sprint.mission.discodeit.application.user.in;
 
 import com.sprint.mission.discodeit.core.application.binarycontent.port.in.dto.request.CreateBinaryContentCommand;
+import com.sprint.mission.discodeit.core.application.binarycontent.port.out.BinaryContentEventPublisher;
 import com.sprint.mission.discodeit.core.application.binarycontent.port.out.BinaryContentPort;
 import com.sprint.mission.discodeit.core.application.readstatus.port.out.ReadStatusPort;
 import com.sprint.mission.discodeit.core.application.user.port.in.dto.response.UserResult;
 import com.sprint.mission.discodeit.core.application.user.port.out.AuthenticationTokenPort;
-import com.sprint.mission.discodeit.core.application.user.port.out.UserEventPublisher;
 import com.sprint.mission.discodeit.core.application.user.port.out.UserPort;
 import com.sprint.mission.discodeit.core.application.user.port.out.UserSessionPort;
 import com.sprint.mission.discodeit.core.application.user.service.UserApplication;
 import com.sprint.mission.discodeit.core.application.user.service.UserResultAssembler;
 import com.sprint.mission.discodeit.core.domain.binaryContent.BinaryContent;
+import com.sprint.mission.discodeit.core.domain.binaryContent.BinaryContentCreatedEvent;
 import com.sprint.mission.discodeit.core.domain.user.Role;
 import com.sprint.mission.discodeit.core.domain.user.User;
 import com.sprint.mission.discodeit.core.domain.user.UserException;
 import com.sprint.mission.discodeit.core.domain.user.UserExceptionType;
-import com.sprint.mission.discodeit.core.domain.user.UserUpsertedEvent;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -46,7 +46,7 @@ class UserApplicationTest {
     @Mock
     ReadStatusPort readStatuses;
     @Mock
-    UserEventPublisher eventPublisher;
+    BinaryContentEventPublisher eventPublisher;
     @Mock
     UserSessionPort userSessions;
     @Mock
@@ -55,7 +55,7 @@ class UserApplicationTest {
     AuthenticationTokenPort authenticationTokenPort;
 
     @Captor
-    ArgumentCaptor<UserUpsertedEvent> upsertedEvent;
+    ArgumentCaptor<BinaryContentCreatedEvent> createdEvent;
 
     UserApplication userApplication;
 
@@ -96,9 +96,9 @@ class UserApplicationTest {
         assertThat(response.binaryContentResult().size()).isEqualTo(command.content().length);
         verify(users).existsByUsernameOrEmail(username, email);
         verify(users).save(argThat(user -> user.getPassword().equals("encoded-password")));
-        verify(eventPublisher).publish(upsertedEvent.capture());
-        assertThat(upsertedEvent.getValue().binaryContentId()).isEqualTo(profile.getId());
-        assertThat(upsertedEvent.getValue().content()).containsExactly(command.content());
+        verify(eventPublisher).publish(createdEvent.capture());
+        assertThat(createdEvent.getValue().binaryContentId()).isEqualTo(profile.getId());
+        assertThat(createdEvent.getValue().content()).containsExactly(command.content());
     }
 
     @Test
@@ -224,8 +224,8 @@ class UserApplicationTest {
         verify(users).existsByUsernameAndIdNot(newUsername, userId);
         verify(users).existsByEmailAndIdNot(newEmail, userId);
         verify(users).get(userId);
-        verify(eventPublisher).publish(upsertedEvent.capture());
-        assertThat(upsertedEvent.getValue().content()).containsExactly(command.content());
+        verify(eventPublisher).publish(createdEvent.capture());
+        assertThat(createdEvent.getValue().content()).containsExactly(command.content());
     }
 
     @Test

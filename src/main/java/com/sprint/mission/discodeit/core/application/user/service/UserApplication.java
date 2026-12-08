@@ -1,18 +1,19 @@
 package com.sprint.mission.discodeit.core.application.user.service;
 
 import com.sprint.mission.discodeit.core.application.binarycontent.port.in.dto.request.CreateBinaryContentCommand;
+import com.sprint.mission.discodeit.core.application.binarycontent.port.out.BinaryContentEventPublisher;
 import com.sprint.mission.discodeit.core.application.binarycontent.port.out.BinaryContentPort;
 import com.sprint.mission.discodeit.core.application.user.port.in.RefreshTokenUseCase;
 import com.sprint.mission.discodeit.core.application.user.port.in.UserUseCase;
 import com.sprint.mission.discodeit.core.application.user.port.in.dto.response.JwtResult;
 import com.sprint.mission.discodeit.core.application.user.port.in.dto.response.UserResult;
 import com.sprint.mission.discodeit.core.application.user.port.out.AuthenticationTokenPort;
-import com.sprint.mission.discodeit.core.application.user.port.out.UserEventPublisher;
 import com.sprint.mission.discodeit.core.application.user.port.out.UserPort;
 import com.sprint.mission.discodeit.core.application.user.port.out.UserSessionPort;
 import com.sprint.mission.discodeit.core.common.annotation.ApplicationService;
 import com.sprint.mission.discodeit.core.common.log.MutationLog;
 import com.sprint.mission.discodeit.core.domain.binaryContent.BinaryContent;
+import com.sprint.mission.discodeit.core.domain.binaryContent.BinaryContentCreatedEvent;
 import com.sprint.mission.discodeit.core.application.readstatus.port.out.ReadStatusPort;
 import com.sprint.mission.discodeit.core.domain.user.*;
 import jakarta.annotation.Nullable;
@@ -35,7 +36,7 @@ public class UserApplication implements UserUseCase, RefreshTokenUseCase {
     private final UserResultAssembler userResultAssembler;
     private final AuthenticationTokenPort authenticationTokenPort;
     private final PasswordEncoder passwordEncoder;
-    private final UserEventPublisher eventPublisher;
+    private final BinaryContentEventPublisher eventPublisher;
 
     @Transactional
     public UserResult createAccount(
@@ -68,7 +69,7 @@ public class UserApplication implements UserUseCase, RefreshTokenUseCase {
         BinaryContent createdProfile = binaryContents.save(creatingProfile);
 
         eventPublisher.publish(
-                UserUpsertedEvent.of(
+                BinaryContentCreatedEvent.of(
                         createdProfile.getId(),
                         command.content()
                 )

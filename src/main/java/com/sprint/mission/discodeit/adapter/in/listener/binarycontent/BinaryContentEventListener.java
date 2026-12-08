@@ -1,7 +1,7 @@
-package com.sprint.mission.discodeit.adapter.in.listener.user;
+package com.sprint.mission.discodeit.adapter.in.listener.binarycontent;
 
 import com.sprint.mission.discodeit.core.application.binarycontent.service.BinaryContentUploadService;
-import com.sprint.mission.discodeit.core.domain.user.UserUpsertedEvent;
+import com.sprint.mission.discodeit.core.domain.binaryContent.BinaryContentCreatedEvent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -13,12 +13,12 @@ import java.util.UUID;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class UserEventListener {
+public class BinaryContentEventListener {
 
     private final BinaryContentUploadService uploadService;
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    void handle(UserUpsertedEvent event) {
+    void handle(BinaryContentCreatedEvent event) {
         UUID uploadedBinaryContentId = uploadService.upload(event.binaryContentId(), event.content());
         log.info("[BinaryContent 업로드]: binaryContentId={}", uploadedBinaryContentId);
     }
