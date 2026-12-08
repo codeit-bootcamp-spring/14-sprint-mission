@@ -11,7 +11,7 @@ import com.sprint.mission.discodeit.core.application.user.port.out.UserSessionPo
 import com.sprint.mission.discodeit.core.application.user.service.UserApplication;
 import com.sprint.mission.discodeit.core.application.user.service.UserResultAssembler;
 import com.sprint.mission.discodeit.core.domain.binaryContent.BinaryContent;
-import com.sprint.mission.discodeit.core.domain.binaryContent.BinaryContentCreatedEvent;
+import com.sprint.mission.discodeit.core.application.binarycontent.event.BinaryContentCreatedEvent;
 import com.sprint.mission.discodeit.core.domain.user.Role;
 import com.sprint.mission.discodeit.core.domain.user.User;
 import com.sprint.mission.discodeit.core.domain.user.UserException;

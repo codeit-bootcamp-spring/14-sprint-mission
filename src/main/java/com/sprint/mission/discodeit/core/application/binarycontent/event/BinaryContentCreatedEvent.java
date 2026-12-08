@@ -1,4 +1,4 @@
-package com.sprint.mission.discodeit.core.domain.binaryContent;
+package com.sprint.mission.discodeit.core.application.binarycontent.event;
 
 import java.util.UUID;
 

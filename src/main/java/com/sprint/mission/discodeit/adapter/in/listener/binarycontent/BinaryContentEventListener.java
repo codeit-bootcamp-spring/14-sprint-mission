@@ -1,7 +1,7 @@
 package com.sprint.mission.discodeit.adapter.in.listener.binarycontent;
 
 import com.sprint.mission.discodeit.core.application.binarycontent.service.BinaryContentUploadService;
-import com.sprint.mission.discodeit.core.domain.binaryContent.BinaryContentCreatedEvent;
+import com.sprint.mission.discodeit.core.application.binarycontent.event.BinaryContentCreatedEvent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;

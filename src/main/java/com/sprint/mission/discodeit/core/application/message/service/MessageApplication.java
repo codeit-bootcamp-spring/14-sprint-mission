@@ -1,7 +1,6 @@
 package com.sprint.mission.discodeit.core.application.message.service;
 
 import com.sprint.mission.discodeit.core.application.binarycontent.port.out.BinaryContentEventPublisher;
-import com.sprint.mission.discodeit.core.application.binarycontent.port.out.BinaryContentStoragePort;
 import com.sprint.mission.discodeit.core.application.binarycontent.port.in.dto.request.CreateBinaryContentCommand;
 import com.sprint.mission.discodeit.core.application.channel.port.out.ChannelPort;
 import com.sprint.mission.discodeit.core.common.pagination.PageQuery;
@@ -14,7 +13,7 @@ import com.sprint.mission.discodeit.core.application.user.port.out.UserPort;
 import com.sprint.mission.discodeit.core.common.annotation.ApplicationService;
 import com.sprint.mission.discodeit.core.common.log.MutationLog;
 import com.sprint.mission.discodeit.core.domain.binaryContent.BinaryContent;
-import com.sprint.mission.discodeit.core.domain.binaryContent.BinaryContentCreatedEvent;
+import com.sprint.mission.discodeit.core.application.binarycontent.event.BinaryContentCreatedEvent;
 import com.sprint.mission.discodeit.core.domain.channel.Channel;
 import com.sprint.mission.discodeit.core.domain.message.Message;
 import com.sprint.mission.discodeit.core.domain.user.User;

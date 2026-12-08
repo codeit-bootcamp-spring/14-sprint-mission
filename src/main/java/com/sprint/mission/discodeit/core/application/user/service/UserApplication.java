@@ -13,7 +13,7 @@ import com.sprint.mission.discodeit.core.application.user.port.out.UserSessionPo
 import com.sprint.mission.discodeit.core.common.annotation.ApplicationService;
 import com.sprint.mission.discodeit.core.common.log.MutationLog;
 import com.sprint.mission.discodeit.core.domain.binaryContent.BinaryContent;
-import com.sprint.mission.discodeit.core.domain.binaryContent.BinaryContentCreatedEvent;
+import com.sprint.mission.discodeit.core.application.binarycontent.event.BinaryContentCreatedEvent;
 import com.sprint.mission.discodeit.core.application.readstatus.port.out.ReadStatusPort;
 import com.sprint.mission.discodeit.core.domain.user.*;
 import jakarta.annotation.Nullable;
