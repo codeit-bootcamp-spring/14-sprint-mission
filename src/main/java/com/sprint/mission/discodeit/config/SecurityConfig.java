@@ -76,6 +76,7 @@ public class SecurityConfig {
                 PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/users"),
                 PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/auth/login"),
                 PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/auth/logout"),
+                PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/auth/refresh"),
                 new NegatedRequestMatcher(PathPatternRequestMatcher.pathPattern("/api/**"))
             ).permitAll()
             .anyRequest().authenticated()
