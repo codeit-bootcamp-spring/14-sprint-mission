@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.sprint.mission.discodeit.entity.BinaryContentStatus;
 import tools.jackson.databind.ObjectMapper;
 import com.sprint.mission.discodeit.dto.data.BinaryContentDto;
 import com.sprint.mission.discodeit.dto.data.UserDto;
@@ -81,7 +82,8 @@ class UserControllerTest {
         UUID.randomUUID(),
         "profile.jpg",
         12L,
-        MediaType.IMAGE_JPEG_VALUE
+        MediaType.IMAGE_JPEG_VALUE,
+            BinaryContentStatus.SUCCESS
     );
 
     UserDto createdUser = new UserDto(
@@ -205,7 +207,8 @@ class UserControllerTest {
         UUID.randomUUID(),
         "updated-profile.jpg",
         14L,
-        MediaType.IMAGE_JPEG_VALUE
+        MediaType.IMAGE_JPEG_VALUE,
+            BinaryContentStatus.SUCCESS
     );
 
     UserDto updatedUser = new UserDto(
