@@ -1,11 +1,13 @@
 package com.sprint.mission.discodeit.controller;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -13,9 +15,12 @@ import tools.jackson.databind.ObjectMapper;
 import com.sprint.mission.discodeit.dto.data.UserDto;
 import com.sprint.mission.discodeit.dto.request.RoleUpdateRequest;
 import com.sprint.mission.discodeit.entity.Role;
+import com.sprint.mission.discodeit.exception.auth.InvalidTokenException;
 import com.sprint.mission.discodeit.security.DiscodeitUserDetails;
+import com.sprint.mission.discodeit.security.jwt.JwtInformation;
+import com.sprint.mission.discodeit.security.jwt.JwtTokenProvider;
 import com.sprint.mission.discodeit.service.AuthService;
-import com.sprint.mission.discodeit.service.UserService;
+import jakarta.servlet.http.Cookie;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -45,45 +50,38 @@ class AuthControllerTest {
   @MockitoBean
   private AuthService authService;
 
-  @MockitoBean
-  private UserService userService;
-
   @Test
-  @DisplayName("현재 사용자 정보 조회 - 성공")
-  void me_Success() throws Exception {
+  @DisplayName("토큰 재발급 - 성공")
+  void refresh_Success() throws Exception {
     // Given
     UUID userId = UUID.randomUUID();
-    UserDto userDto = new UserDto(
-        userId,
-        "testuser",
-        "test@example.com",
-        null,
-        false,
-        Role.USER
-    );
-
-    DiscodeitUserDetails userDetails = new DiscodeitUserDetails(userDto, "encodedPassword");
-
-    given(userService.find(userId)).willReturn(userDto);
+    UserDto userDto = new UserDto(userId, "testuser", "test@example.com", null, true, Role.USER);
+    given(authService.refreshToken(eq("old-refresh-token")))
+        .willReturn(new JwtInformation(userDto, "new-access-token", "new-refresh-token"));
 
     // When & Then
-    mockMvc.perform(get("/api/auth/me")
+    mockMvc.perform(post("/api/auth/refresh")
             .with(csrf())
-            .with(user(userDetails)))
+            .cookie(new Cookie(JwtTokenProvider.REFRESH_TOKEN_COOKIE_NAME, "old-refresh-token")))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.id").value(userId.toString()))
-        .andExpect(jsonPath("$.username").value("testuser"))
-        .andExpect(jsonPath("$.email").value("test@example.com"))
-        .andExpect(jsonPath("$.role").value("USER"));
+        .andExpect(jsonPath("$.accessToken").value("new-access-token"))
+        .andExpect(jsonPath("$.userDto.id").value(userId.toString()))
+        .andExpect(cookie().value(JwtTokenProvider.REFRESH_TOKEN_COOKIE_NAME, "new-refresh-token"))
+        .andExpect(cookie().httpOnly(JwtTokenProvider.REFRESH_TOKEN_COOKIE_NAME, true));
   }
 
   @Test
-  @DisplayName("현재 사용자 정보 조회 - 인증되지 않은 사용자")
-  void me_Unauthorized() throws Exception {
+  @DisplayName("토큰 재발급 - 유효하지 않은 리프레시 토큰이면 401")
+  void refresh_InvalidToken() throws Exception {
+    // Given
+    given(authService.refreshToken(any())).willThrow(new InvalidTokenException());
+
     // When & Then
-    mockMvc.perform(get("/api/auth/me")
-            .with(csrf()))
-        .andExpect(status().isForbidden());
+    mockMvc.perform(post("/api/auth/refresh")
+            .with(csrf())
+            .cookie(new Cookie(JwtTokenProvider.REFRESH_TOKEN_COOKIE_NAME, "invalid")))
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.code").value("INVALID_TOKEN"));
   }
 
   @Test
@@ -118,7 +116,7 @@ class AuthControllerTest {
   }
 
   @Test
-  @DisplayName("권한 업데이트 - 인증되지 않은 사용자")
+  @DisplayName("권한 업데이트 - 인증되지 않은 사용자는 401")
   void updateRole_Unauthorized() throws Exception {
     // Given
     UUID userId = UUID.randomUUID();
@@ -129,8 +127,6 @@ class AuthControllerTest {
             .with(csrf())
             .contentType(MediaType.APPLICATION_JSON)
             .content(objectMapper.writeValueAsString(request)))
-        .andExpect(status().isForbidden());
+        .andExpect(status().isUnauthorized());
   }
-
-
 }
