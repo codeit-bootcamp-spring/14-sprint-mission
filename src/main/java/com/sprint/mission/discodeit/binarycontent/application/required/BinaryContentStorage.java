@@ -1,7 +1,6 @@
 package com.sprint.mission.discodeit.binarycontent.application.required;
 
 import com.sprint.mission.discodeit.binarycontent.application.dto.BinaryContentDto;
-import com.sprint.mission.discodeit.common.DeletionEvent;
 import java.io.InputStream;
 import java.util.List;
 import java.util.UUID;
@@ -16,7 +15,7 @@ public interface BinaryContentStorage {
   ResponseEntity<?> download(BinaryContentDto binaryContentDto);
 
 
-  public void handle(DeletionEvent<List<UUID>> deletionEvent);
+  public void deleteAll(List<UUID> ids);
 
 
 }
