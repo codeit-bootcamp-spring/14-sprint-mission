@@ -3,6 +3,7 @@ package com.sprint.mission.discodeit.core.application.message.service;
 import com.sprint.mission.discodeit.core.application.binarycontent.port.out.BinaryContentEventPublisher;
 import com.sprint.mission.discodeit.core.application.binarycontent.port.in.dto.request.CreateBinaryContentCommand;
 import com.sprint.mission.discodeit.core.application.channel.port.out.ChannelPort;
+import com.sprint.mission.discodeit.core.application.message.port.out.MessageEventPublisher;
 import com.sprint.mission.discodeit.core.common.pagination.PageQuery;
 import com.sprint.mission.discodeit.core.common.pagination.PageResult;
 import com.sprint.mission.discodeit.core.application.message.port.in.MessageUseCase;
@@ -16,6 +17,7 @@ import com.sprint.mission.discodeit.core.domain.binaryContent.BinaryContent;
 import com.sprint.mission.discodeit.core.application.binarycontent.event.BinaryContentCreatedEvent;
 import com.sprint.mission.discodeit.core.domain.channel.Channel;
 import com.sprint.mission.discodeit.core.domain.message.Message;
+import com.sprint.mission.discodeit.core.domain.message.MessageCreatedEvent;
 import com.sprint.mission.discodeit.core.domain.user.User;
 import jakarta.annotation.Nullable;
 import lombok.RequiredArgsConstructor;
@@ -36,6 +38,7 @@ public class MessageApplication implements MessageUseCase {
     private final ReadStatusPort readStatuses;
     private final MessageResultAssembler messageResultAssembler;
     private final BinaryContentEventPublisher binaryContentEventPublisher;
+    private final MessageEventPublisher messageEventPublisher;
 
 
     @Override
@@ -60,6 +63,16 @@ public class MessageApplication implements MessageUseCase {
                 )
         );
 
+        List<UUID> receiverIds = channel.getParticipants().stream()
+                .map(User::getId)
+                .toList();
+
+        messageEventPublisher.publish(MessageCreatedEvent.of(
+                receiverIds,
+                user.getUsername(),
+                channel.getName(),
+                created.getContent()
+        ));
         publishBinaryContentCreatedEvents(createFileCommands, createdAttachments);
         return messageResultAssembler.toResult(created);
     }

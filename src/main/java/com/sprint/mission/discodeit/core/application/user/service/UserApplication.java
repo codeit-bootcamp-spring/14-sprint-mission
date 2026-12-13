@@ -36,7 +36,9 @@ public class UserApplication implements UserUseCase, RefreshTokenUseCase {
     private final UserResultAssembler userResultAssembler;
     private final AuthenticationTokenPort authenticationTokenPort;
     private final PasswordEncoder passwordEncoder;
-    private final BinaryContentEventPublisher eventPublisher;
+
+    private final BinaryContentEventPublisher binaryContentEventPublisher;
+    private final
 
     @Transactional
     public UserResult createAccount(
@@ -68,7 +70,7 @@ public class UserApplication implements UserUseCase, RefreshTokenUseCase {
         );
         BinaryContent createdProfile = binaryContents.save(creatingProfile);
 
-        eventPublisher.publish(
+        binaryContentEventPublisher.publish(
                 BinaryContentCreatedEvent.of(
                         createdProfile.getId(),
                         command.content()

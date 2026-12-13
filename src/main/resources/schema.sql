@@ -47,6 +47,7 @@ CREATE TABLE read_statuses
     last_read_at timestamp with time zone NOT NULL,
     user_id      uuid        NOT NULL,
     channel_id   uuid        NOT NULL,
+    notification_enabled boolean NOT NULL,
     FOREIGN KEY (user_id)
         REFERENCES users (id)
         ON DELETE CASCADE,

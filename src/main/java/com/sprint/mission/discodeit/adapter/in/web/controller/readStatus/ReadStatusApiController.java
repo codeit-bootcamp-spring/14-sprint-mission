@@ -34,7 +34,9 @@ public class ReadStatusApiController {
     @PatchMapping(value = "/{publicReadStatusId}")
     public ReadStatusResponse updateReadStatus(@PathVariable UUID publicReadStatusId,
                                                @Valid @RequestBody ReadStatusUpdateDto request) {
-        return ReadStatusResponse.from(useCase.updateReadStatus(publicReadStatusId, request.newLastReadAt()));
+        return ReadStatusResponse.from(useCase.updateReadStatus(
+                publicReadStatusId, request.newLastReadAt(), request.newNotificationEnabled()
+        ));
     }
 
     // 3.  특정 사용자의 메시지 수신 정보를 조회할 수 있다.

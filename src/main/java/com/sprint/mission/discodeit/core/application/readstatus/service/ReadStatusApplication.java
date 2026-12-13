@@ -12,6 +12,7 @@ import com.sprint.mission.discodeit.core.domain.readstatus.ReadStatus;
 import com.sprint.mission.discodeit.core.domain.readstatus.ReadStatusException;
 import com.sprint.mission.discodeit.core.domain.readstatus.ReadStatusExceptionType;
 import com.sprint.mission.discodeit.core.domain.user.User;
+import jakarta.annotation.Nullable;
 import lombok.RequiredArgsConstructor;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -51,8 +52,10 @@ public class ReadStatusApplication implements ReadStatusUseCase {
     @Override
     @MutationLog
     @Transactional
-    public ReadStatusResult updateReadStatus(UUID readStatusId, Instant newLastReadAt) {
-        ReadStatus updated = readStatuses.get(readStatusId).update(newLastReadAt);
+    public ReadStatusResult updateReadStatus(UUID readStatusId,
+                                             @Nullable Instant newLastReadAt,
+                                             @Nullable Boolean newNotificationEnabled) {
+        ReadStatus updated = readStatuses.get(readStatusId).update(newLastReadAt, newNotificationEnabled);
         return ReadStatusResult.from(updated);
     }
 

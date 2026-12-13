@@ -1,6 +1,7 @@
 package com.sprint.mission.discodeit.core.application.readstatus.port.in;
 
 import com.sprint.mission.discodeit.core.application.readstatus.port.in.dto.response.ReadStatusResult;
+import jakarta.annotation.Nullable;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.validation.annotation.Validated;
 
@@ -14,5 +15,7 @@ public interface ReadStatusUseCase {
 
     List<ReadStatusResult> getAllReadStatusByUserId(@NotNull UUID userId);
 
-    ReadStatusResult updateReadStatus(@NotNull UUID readStatusId, @NotNull Instant newLastReadAt);
+    ReadStatusResult updateReadStatus(@NotNull UUID readStatusId,
+                                      @Nullable Instant newLastReadAt,
+                                      @Nullable Boolean newNotificationEnabled);
 }
