@@ -4,8 +4,10 @@ import com.sprint.mission.discodeit.core.application.binarycontent.port.in.dto.r
 import com.sprint.mission.discodeit.core.application.binarycontent.port.out.BinaryContentEventPublisher;
 import com.sprint.mission.discodeit.core.application.binarycontent.port.out.BinaryContentPort;
 import com.sprint.mission.discodeit.core.application.readstatus.port.out.ReadStatusPort;
+import com.sprint.mission.discodeit.core.application.user.event.RoleUpdatedEvent;
 import com.sprint.mission.discodeit.core.application.user.port.in.dto.response.UserResult;
 import com.sprint.mission.discodeit.core.application.user.port.out.AuthenticationTokenPort;
+import com.sprint.mission.discodeit.core.application.user.port.out.UserEventPublisher;
 import com.sprint.mission.discodeit.core.application.user.port.out.UserPort;
 import com.sprint.mission.discodeit.core.application.user.port.out.UserSessionPort;
 import com.sprint.mission.discodeit.core.application.user.service.UserApplication;
@@ -48,6 +50,8 @@ class UserApplicationTest {
     @Mock
     BinaryContentEventPublisher eventPublisher;
     @Mock
+    UserEventPublisher userEventPublisher;
+    @Mock
     UserSessionPort userSessions;
     @Mock
     PasswordEncoder passwordEncoder;
@@ -70,7 +74,8 @@ class UserApplicationTest {
                 userResultAssembler,
                 authenticationTokenPort,
                 passwordEncoder,
-                eventPublisher
+                eventPublisher,
+                userEventPublisher
         );
     }
 
@@ -336,7 +341,7 @@ class UserApplicationTest {
     }
 
     @Test
-    @DisplayName("User 역할 변경 시, 기존 세션을 만료시키고 온라인 상태를 다시 조회한다.")
+    @DisplayName("User 역할 변경 시, 기존 세션을 만료시키고 변경 이벤트를 발행하며 온라인 상태를 다시 조회한다.")
     void whenUpdateUserRole_thenExpireSessionsBeforeReadingOnlineStatus() {
         UUID userId = UUID.randomUUID();
         User user = createUserWithId(userId, "test");
@@ -352,6 +357,7 @@ class UserApplicationTest {
         var sessionCalls = inOrder(userSessions);
         sessionCalls.verify(userSessions).expireSessions(userId);
         sessionCalls.verify(userSessions).isOnline(userId);
+        verify(userEventPublisher).publish(RoleUpdatedEvent.of(userId, Role.USER.name(), Role.CHANNEL_MANAGER.name()));
     }
 
     @Test

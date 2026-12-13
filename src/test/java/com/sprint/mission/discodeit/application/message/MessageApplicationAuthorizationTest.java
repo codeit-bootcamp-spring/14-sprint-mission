@@ -1,10 +1,11 @@
 package com.sprint.mission.discodeit.application.message;
 
 import com.sprint.mission.discodeit.adapter.in.web.common.security.MethodSecurityTestConfig;
+import com.sprint.mission.discodeit.core.application.binarycontent.port.out.BinaryContentEventPublisher;
 import com.sprint.mission.discodeit.core.application.binarycontent.port.out.BinaryContentPort;
-import com.sprint.mission.discodeit.core.application.binarycontent.port.out.BinaryContentStoragePort;
 import com.sprint.mission.discodeit.core.application.channel.port.out.ChannelPort;
 import com.sprint.mission.discodeit.core.application.message.port.in.MessageUseCase;
+import com.sprint.mission.discodeit.core.application.message.port.out.MessageEventPublisher;
 import com.sprint.mission.discodeit.core.application.message.port.out.MessagePort;
 import com.sprint.mission.discodeit.core.application.message.service.MessageApplication;
 import com.sprint.mission.discodeit.core.application.message.service.MessageResultAssembler;
@@ -36,7 +37,8 @@ import static org.mockito.Mockito.when;
 
 @SpringJUnitConfig({MethodSecurityTestConfig.class, MessageApplication.class,
         MessageResultAssembler.class, UserResultAssembler.class})
-@MockitoBean(types = {UserSessionPort.class, ReadStatusPort.class, BinaryContentPort.class, BinaryContentStoragePort.class})
+@MockitoBean(types = {UserSessionPort.class, ReadStatusPort.class, BinaryContentPort.class,
+        BinaryContentEventPublisher.class, MessageEventPublisher.class})
 class MessageApplicationAuthorizationTest {
     @Autowired
     private MessageUseCase application;
