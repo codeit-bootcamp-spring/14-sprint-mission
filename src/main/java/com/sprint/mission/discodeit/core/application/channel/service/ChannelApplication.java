@@ -13,6 +13,8 @@ import com.sprint.mission.discodeit.core.application.message.port.out.MessagePor
 import com.sprint.mission.discodeit.core.application.readstatus.port.out.ReadStatusPort;
 import com.sprint.mission.discodeit.core.application.user.port.out.UserPort;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,6 +34,7 @@ public class ChannelApplication implements ChannelUseCase {
     @MutationLog
     @Transactional
     @PreAuthorize("hasRole('CHANNEL_MANAGER')")
+    @CacheEvict(value = "channels", allEntries = true)
     public ChannelUpsertResult createPublicChannel(String name, String description) {
         Channel creating = Channel.createPublicChannel(name, description);
         Channel created = channels.save(creating);
@@ -41,6 +44,7 @@ public class ChannelApplication implements ChannelUseCase {
     @Override
     @MutationLog
     @Transactional
+    @CacheEvict(value = "channels", allEntries = true)
     public ChannelUpsertResult createPrivateChannel(List<UUID> userIds) {
         List<User> participants = users.findAllById(userIds);
         Channel creatingChannel = Channel.createPrivateChannel(userIds);
@@ -55,6 +59,7 @@ public class ChannelApplication implements ChannelUseCase {
     @Override
     @Transactional
     @PreAuthorize("hasRole('USER')")
+    @Cacheable(value = "channels", key = "#userId")
     public List<ChannelResult> getAllChannelsByUserId(UUID userId) {
         List<Channel> accessibleChannels = channels.findAccessibleByUserId(userId);
         return channelResultAssembler.toResults(accessibleChannels);
@@ -64,6 +69,7 @@ public class ChannelApplication implements ChannelUseCase {
     @MutationLog
     @Transactional
     @PreAuthorize("hasRole('CHANNEL_MANAGER')")
+    @CacheEvict(value = "channels", allEntries = true)
     public ChannelUpsertResult updateChannelName(UUID id, String name, String description) {
         Channel updated = channels.get(id).updateNameAndDescription(name, description);
         return ChannelUpsertResult.from(updated);
@@ -73,6 +79,7 @@ public class ChannelApplication implements ChannelUseCase {
     @MutationLog
     @Transactional
     @PreAuthorize("hasRole('CHANNEL_MANAGER')")
+    @CacheEvict(value = "channels", allEntries = true)
     public void deleteChannel(UUID id) {
         // 채널 내부 message 삭제
         Channel deleting = channels.get(id);

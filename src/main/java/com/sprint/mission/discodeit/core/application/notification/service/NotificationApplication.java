@@ -10,9 +10,9 @@ import com.sprint.mission.discodeit.core.domain.Notification;
 import com.sprint.mission.discodeit.core.domain.readstatus.ReadStatus;
 import com.sprint.mission.discodeit.core.domain.user.Role;
 import com.sprint.mission.discodeit.core.domain.user.User;
-import com.sprint.mission.discodeit.core.domain.user.UserRoles;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,6 +30,7 @@ public class NotificationApplication implements NotificationUseCase {
     private final UserPort users;
 
     @Transactional
+    @Cacheable(value = "notifications", key = "#userId")
     @Override
     public List<NotificationResult> getByUserId(UUID userId) {
         return notifications.findAllByReceiverId(userId).stream()
@@ -39,6 +40,7 @@ public class NotificationApplication implements NotificationUseCase {
 
     @PreAuthorize("principal.userId == #userId")
     @Transactional
+    @CacheEvict(value = "notifications", key = "#userId")
     @Override
     public void delete(UUID notificationId, UUID userId) {
         Notification deleting = notifications.get(notificationId);
@@ -47,6 +49,7 @@ public class NotificationApplication implements NotificationUseCase {
 
     @Transactional
     @Override
+    @CacheEvict(value = "notifications", allEntries = true, condition = "!#result.isEmpty()")
     public List<NotificationResult> createMessageNotifications(
             List<UUID> receiverIds, UUID channelId, String title, String content
     ) {
@@ -66,12 +69,14 @@ public class NotificationApplication implements NotificationUseCase {
 
     @Transactional
     @Override
+    @CacheEvict(value = "notifications", key = "#receiverId")
     public NotificationResult createRoleChangeNotification(UUID receiverId, String title, String content) {
         Notification created = Notification.create(receiverId, title, content);
         return NotificationResult.from(notifications.save(created));
     }
 
     @Override
+    @CacheEvict(value = "notifications", allEntries = true, condition = "!#result.isEmpty()")
     public List<NotificationResult> createUploadFailedNotificationForAdmin(String title, String content) {
         List<User> admins = users.findAllByRole(Role.ADMIN);
         List<Notification> created = admins.stream()

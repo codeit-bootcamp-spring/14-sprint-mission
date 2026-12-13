@@ -21,6 +21,10 @@ import com.sprint.mission.discodeit.core.domain.user.*;
 import jakarta.annotation.Nullable;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.CachePut;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.Caching;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
@@ -43,6 +47,7 @@ public class UserApplication implements UserUseCase, RefreshTokenUseCase {
     private final UserEventPublisher userEventPublisher;
 
     @Transactional
+    @CacheEvict(value = "users", key = "'all'")
     public UserResult createAccount(
             String username,
             String email,
@@ -97,12 +102,14 @@ public class UserApplication implements UserUseCase, RefreshTokenUseCase {
         );
     }
 
+    @Cacheable(value = "users", key = "#id")
     @Transactional
     public UserResult getUser(UUID id) {
         User found = users.get(id);
         return userResultAssembler.toResult(found);
     }
 
+    @Cacheable(value = "users", key = "'all'")
     @Transactional
     public List<UserResult> getAllUsers() {
         return userResultAssembler.toResults(users.findAll());
@@ -110,6 +117,8 @@ public class UserApplication implements UserUseCase, RefreshTokenUseCase {
 
     @PreAuthorize("principal.userId == #id")
     @Transactional
+    @CachePut(value = "users", key = "#id")
+    @CacheEvict(value = "users", key = "'all'")
     public UserResult patchUserInfo(UUID id,
                                     @Nullable String username,
                                     @Nullable String email,
@@ -142,6 +151,10 @@ public class UserApplication implements UserUseCase, RefreshTokenUseCase {
     @PreAuthorize("principal.userId == #id")
     @MutationLog
     @Transactional
+    @Caching(evict = {
+            @CacheEvict(value = "users", key = "#id"),
+            @CacheEvict(value = "users", key = "'all'")
+    })
     public void deleteAccount(UUID id) {
         User deleting = users.findById(id).orElseThrow(() ->
                 new UserException(UserExceptionType.USER_NOT_FOUND, Map.of("id", id)));
@@ -155,6 +168,8 @@ public class UserApplication implements UserUseCase, RefreshTokenUseCase {
 
     @Transactional
     @PreAuthorize("hasRole('ADMIN')")
+    @CachePut(value = "users", key = "#userId")
+    @CacheEvict(value = "users", key = "'all'")
     @Override
     public UserResult updateUserRole(UUID userId, Role role) {
         User found = users.get(userId);
@@ -168,6 +183,7 @@ public class UserApplication implements UserUseCase, RefreshTokenUseCase {
     }
 
     @Transactional
+    @CacheEvict(value = "users", key = "'all'")
     @Override
     public void createBootstrapAdmin(String username, String email, String password) {
         if (users.existsByRole(Role.ADMIN)) {
