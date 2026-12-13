@@ -9,6 +9,7 @@ import com.sprint.mission.discodeit.core.application.binarycontent.port.in.dto.r
 import com.sprint.mission.discodeit.core.application.message.port.in.MessageUseCase;
 import com.sprint.mission.discodeit.core.common.pagination.PageQuery;
 import com.sprint.mission.discodeit.adapter.in.web.common.security.principal.CustomUserDetails;
+import io.micrometer.core.annotation.Timed;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Sort;
@@ -30,7 +31,7 @@ public class MessageApiController {
     private final MessageUseCase useCase;
     private final MultiPartFileUtil multiPartFileUtil;
 
-    // 1. 메세지를 보낼 수 있다.
+    @Timed("message.create.async")
     @ResponseStatus(HttpStatus.CREATED)
     @PostMapping
     public MessageResponseDto createMessage(@Valid @RequestPart MessageCreateRequest messageCreateRequest,
