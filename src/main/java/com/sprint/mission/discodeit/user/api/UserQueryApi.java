@@ -1,5 +1,6 @@
 package com.sprint.mission.discodeit.user.api;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -12,4 +13,6 @@ public interface UserQueryApi {
   Optional<UserInfo> findInfo(UUID userId);
 
   Optional<UserAuthInfo> findAuthByUsername(String username);
+
+  List<UUID> findAdminUserIds();
 }

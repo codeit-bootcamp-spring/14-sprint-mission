@@ -100,6 +100,13 @@ public class BasicUserService implements UserService {
   }
 
   @Override
+  public List<UUID> findAdminUserIds() {
+    return userRepository.findAllByRole(Role.ADMIN).stream()
+        .map(user -> user.getId())
+        .toList();
+  }
+
+  @Override
   @Transactional
   public UserInfo updateRole(UUID userId, Role newRole) {
     User user = userRepository.findById(userId)

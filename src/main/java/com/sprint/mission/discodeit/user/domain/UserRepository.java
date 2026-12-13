@@ -1,5 +1,6 @@
 package com.sprint.mission.discodeit.user.domain;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -11,4 +12,6 @@ public interface UserRepository extends JpaRepository<User, UUID> {
   boolean existsByEmail(String email);
 
   boolean existsByUsername(String username);
+
+  List<User> findAllByRole(Role role);
 }
