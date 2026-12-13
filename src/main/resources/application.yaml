@@ -44,6 +44,9 @@ management:
     web:
       exposure:
         include: health,info,metrics,loggers
+  observations:
+    annotations:
+      enabled: true
 
 info:
   app:
