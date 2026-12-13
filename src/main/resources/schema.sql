@@ -77,7 +77,7 @@ CREATE TABLE notifications
     receiver_id uuid                      NOT NULL,
     title       varchar(255)              NOT NULL,
     content     text                      NOT NULL
-)
+);
 
 
 -- 제약 조건
