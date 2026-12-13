@@ -4,12 +4,14 @@ import com.sprint.mission.discodeit.core.application.binarycontent.service.Binar
 import com.sprint.mission.discodeit.core.application.binarycontent.event.BinaryContentCreatedEvent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
 import java.util.UUID;
 
+@Async
 @Slf4j
 @Component
 @RequiredArgsConstructor

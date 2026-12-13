@@ -4,9 +4,11 @@ import com.sprint.mission.discodeit.core.application.notification.port.in.Notifi
 import com.sprint.mission.discodeit.core.application.user.event.RoleUpdatedEvent;
 import com.sprint.mission.discodeit.core.domain.message.MessageCreatedEvent;
 import lombok.RequiredArgsConstructor;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionalEventListener;
 
+@Async
 @Component
 @RequiredArgsConstructor
 public class NotificationRequiredEventListener {
