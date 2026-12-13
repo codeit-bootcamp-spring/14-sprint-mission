@@ -3,20 +3,25 @@ package com.sprint.mission.discodeit.core.application.notification.service;
 import com.sprint.mission.discodeit.core.application.notification.port.in.NotificationResult;
 import com.sprint.mission.discodeit.core.application.notification.port.in.NotificationUseCase;
 import com.sprint.mission.discodeit.core.application.notification.port.out.NotificationPort;
+import com.sprint.mission.discodeit.core.application.readstatus.port.out.ReadStatusPort;
 import com.sprint.mission.discodeit.core.common.annotation.ApplicationService;
 import com.sprint.mission.discodeit.core.domain.Notification;
+import com.sprint.mission.discodeit.core.domain.readstatus.ReadStatus;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @ApplicationService
 @RequiredArgsConstructor
 public class NotificationApplication implements NotificationUseCase {
 
     private final NotificationPort notifications;
+    private final ReadStatusPort readStatuses;
 
     @Transactional
     @Override
@@ -36,22 +41,27 @@ public class NotificationApplication implements NotificationUseCase {
 
     @Transactional
     @Override
-    public List<NotificationResult> create(List<UUID> receiverIds, String title, String content) {
-        return createNotifications(receiverIds, title, content);
-    }
+    public List<NotificationResult> createMessageNotifications(
+            List<UUID> receiverIds, UUID channelId, String title, String content
+    ) {
+        Set<UUID> enabledReceiverIds = readStatuses.findAllByChannelId(channelId).stream()
+                .filter(ReadStatus::isNotificationEnabled)
+                .map(ReadStatus::getUserId)
+                .collect(Collectors.toSet());
 
-    @Transactional
-    @Override
-    public NotificationResult create(UUID receiverId, String title, String content) {
-        return createNotifications(List.of(receiverId), title, content).getFirst();
-    }
-
-    private List<NotificationResult> createNotifications(List<UUID> receiverIds, String title, String content) {
         List<Notification> created = receiverIds.stream()
+                .filter(enabledReceiverIds::contains)
                 .map(receiverId -> Notification.create(receiverId, title, content))
                 .toList();
         return notifications.saveAll(created).stream()
                 .map(NotificationResult::from)
                 .toList();
+    }
+
+    @Transactional
+    @Override
+    public NotificationResult createRoleChangeNotification(UUID receiverId, String title, String content) {
+        Notification created = Notification.create(receiverId, title, content);
+        return NotificationResult.from(notifications.save(created));
     }
 }

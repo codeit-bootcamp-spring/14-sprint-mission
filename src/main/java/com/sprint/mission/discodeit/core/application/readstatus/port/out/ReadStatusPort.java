@@ -18,4 +18,6 @@ public interface ReadStatusPort extends CrudRepository<ReadStatus, UUID> {
     void deleteAllByUserId(UUID userId);
 
     void deleteAllByChannelId(UUID channelId);
+
+    List<ReadStatus> findAllByChannelId(UUID channelId);
 }

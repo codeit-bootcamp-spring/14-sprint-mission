@@ -8,7 +8,7 @@ public interface NotificationUseCase {
 
     void delete(UUID notificationId, UUID userId);
 
-    List<NotificationResult> create(List<UUID> receiverIds, String title, String content);
+    List<NotificationResult> createMessageNotifications(List<UUID> receiverIds, UUID channelId, String title, String content);
 
-    NotificationResult create(UUID receiverId, String title, String content);
+    NotificationResult createRoleChangeNotification(UUID receiverId, String title, String content);
 }

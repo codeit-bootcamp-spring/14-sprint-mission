@@ -69,6 +69,7 @@ public class MessageApplication implements MessageUseCase {
 
         messageEventPublisher.publish(MessageCreatedEvent.of(
                 receiverIds,
+                channelId,
                 user.getUsername(),
                 channel.getName(),
                 created.getContent()

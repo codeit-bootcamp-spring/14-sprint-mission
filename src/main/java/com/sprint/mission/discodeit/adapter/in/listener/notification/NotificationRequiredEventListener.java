@@ -19,13 +19,13 @@ public class NotificationRequiredEventListener {
     public void on(MessageCreatedEvent event) {
         String title = String.format("%s (#%s)", event.senderName(), event.channelName());
         String content = event.content();
-        useCase.create(event.receiverIds(), title, content);
+        useCase.createMessageNotifications(event.receiverIds(), event.channelId(), title, content);
     }
 
     @TransactionalEventListener
     public void on(RoleUpdatedEvent event) {
         String title = "권한이 변경되었습니다.";
         String content = String.format("%s -> %s", event.oldRole(), event.newRole());
-        useCase.create(event.userId(), title, content);
+        useCase.createRoleChangeNotification(event.userId(), title, content);
     }
 }

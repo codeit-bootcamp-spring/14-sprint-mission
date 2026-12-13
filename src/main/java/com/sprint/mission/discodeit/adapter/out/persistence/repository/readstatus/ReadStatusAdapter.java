@@ -73,4 +73,9 @@ public class ReadStatusAdapter implements ReadStatusPort {
     public void deleteAllByChannelId(UUID channelId) {
         repository.deleteAllByChannel_Id(channelId);
     }
+
+    @Override
+    public List<ReadStatus> findAllByChannelId(UUID channelId) {
+        return repository.findAllByChannel_Id(channelId);
+    }
 }
