@@ -46,6 +46,11 @@ public class UserAdapter implements UserPort {
     }
 
     @Override
+    public List<User> findAllByRole(Role role) {
+        return repository.findAllByRole(role);
+    }
+
+    @Override
     public User save(User user) {
         return repository.save(user);
     }

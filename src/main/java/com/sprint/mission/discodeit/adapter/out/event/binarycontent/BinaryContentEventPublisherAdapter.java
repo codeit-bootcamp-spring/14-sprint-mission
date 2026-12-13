@@ -1,5 +1,6 @@
 package com.sprint.mission.discodeit.adapter.out.event.binarycontent;
 
+import com.sprint.mission.discodeit.core.application.binarycontent.event.BinaryContentUploadFailedEvent;
 import com.sprint.mission.discodeit.core.application.binarycontent.port.out.BinaryContentEventPublisher;
 import com.sprint.mission.discodeit.core.application.binarycontent.event.BinaryContentCreatedEvent;
 import lombok.RequiredArgsConstructor;
@@ -14,6 +15,11 @@ public class BinaryContentEventPublisherAdapter implements BinaryContentEventPub
 
     @Override
     public void publish(BinaryContentCreatedEvent event) {
+        eventPublisher.publishEvent(event);
+    }
+
+    @Override
+    public void publish(BinaryContentUploadFailedEvent event) {
         eventPublisher.publishEvent(event);
     }
 }

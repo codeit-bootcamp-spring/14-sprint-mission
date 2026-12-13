@@ -6,6 +6,7 @@ import com.sprint.mission.discodeit.adapter.out.storage.config.aws.AwsProperties
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.resilience.annotation.Retryable;
 import org.springframework.stereotype.Component;
 import software.amazon.awssdk.core.ResponseInputStream;
 import software.amazon.awssdk.core.sync.RequestBody;
@@ -28,7 +29,7 @@ import java.util.UUID;
         havingValue = "s3"
 )
 @RequiredArgsConstructor
-public class S3BinaryContentStoragePort implements BinaryContentStoragePort {
+public class S3BinaryContentStorageAdapter implements BinaryContentStoragePort {
 
     private final S3Client s3Client;
     private final AwsProperties properties;
@@ -37,6 +38,11 @@ public class S3BinaryContentStoragePort implements BinaryContentStoragePort {
     private static final String BINARY_CONTENT_ROOT_PATH = "images";
 
     @Override
+    @Retryable(
+            maxRetries = 3,
+            delay = 1000,
+            multiplier = 2
+    )
     public UUID put(UUID id, byte[] bytes) {
         try {
             String key = makeS3ObjectKey(id);

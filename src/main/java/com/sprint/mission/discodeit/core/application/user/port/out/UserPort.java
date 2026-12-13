@@ -20,4 +20,6 @@ public interface UserPort extends CrudRepository<User, UUID> {
     boolean existsByRole(Role role);
 
     List<User> findAllById(List<UUID> userIds);
+
+    List<User> findAllByRole(Role role);
 }

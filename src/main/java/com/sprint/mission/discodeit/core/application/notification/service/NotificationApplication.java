@@ -4,10 +4,15 @@ import com.sprint.mission.discodeit.core.application.notification.port.in.Notifi
 import com.sprint.mission.discodeit.core.application.notification.port.in.NotificationUseCase;
 import com.sprint.mission.discodeit.core.application.notification.port.out.NotificationPort;
 import com.sprint.mission.discodeit.core.application.readstatus.port.out.ReadStatusPort;
+import com.sprint.mission.discodeit.core.application.user.port.out.UserPort;
 import com.sprint.mission.discodeit.core.common.annotation.ApplicationService;
 import com.sprint.mission.discodeit.core.domain.Notification;
 import com.sprint.mission.discodeit.core.domain.readstatus.ReadStatus;
+import com.sprint.mission.discodeit.core.domain.user.Role;
+import com.sprint.mission.discodeit.core.domain.user.User;
+import com.sprint.mission.discodeit.core.domain.user.UserRoles;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,6 +27,7 @@ public class NotificationApplication implements NotificationUseCase {
 
     private final NotificationPort notifications;
     private final ReadStatusPort readStatuses;
+    private final UserPort users;
 
     @Transactional
     @Override
@@ -63,5 +69,16 @@ public class NotificationApplication implements NotificationUseCase {
     public NotificationResult createRoleChangeNotification(UUID receiverId, String title, String content) {
         Notification created = Notification.create(receiverId, title, content);
         return NotificationResult.from(notifications.save(created));
+    }
+
+    @Override
+    public List<NotificationResult> createUploadFailedNotificationForAdmin(String title, String content) {
+        List<User> admins = users.findAllByRole(Role.ADMIN);
+        List<Notification> created = admins.stream()
+                .map(admin -> Notification.create(admin.getId(), title, content))
+                .toList();
+        return notifications.saveAll(created).stream()
+                .map(NotificationResult::from)
+                .toList();
     }
 }
