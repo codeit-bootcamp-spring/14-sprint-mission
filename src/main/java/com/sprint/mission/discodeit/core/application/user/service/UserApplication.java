@@ -3,11 +3,13 @@ package com.sprint.mission.discodeit.core.application.user.service;
 import com.sprint.mission.discodeit.core.application.binarycontent.port.in.dto.request.CreateBinaryContentCommand;
 import com.sprint.mission.discodeit.core.application.binarycontent.port.out.BinaryContentEventPublisher;
 import com.sprint.mission.discodeit.core.application.binarycontent.port.out.BinaryContentPort;
+import com.sprint.mission.discodeit.core.application.user.event.RoleUpdatedEvent;
 import com.sprint.mission.discodeit.core.application.user.port.in.RefreshTokenUseCase;
 import com.sprint.mission.discodeit.core.application.user.port.in.UserUseCase;
 import com.sprint.mission.discodeit.core.application.user.port.in.dto.response.JwtResult;
 import com.sprint.mission.discodeit.core.application.user.port.in.dto.response.UserResult;
 import com.sprint.mission.discodeit.core.application.user.port.out.AuthenticationTokenPort;
+import com.sprint.mission.discodeit.core.application.user.port.out.UserEventPublisher;
 import com.sprint.mission.discodeit.core.application.user.port.out.UserPort;
 import com.sprint.mission.discodeit.core.application.user.port.out.UserSessionPort;
 import com.sprint.mission.discodeit.core.common.annotation.ApplicationService;
@@ -38,7 +40,7 @@ public class UserApplication implements UserUseCase, RefreshTokenUseCase {
     private final PasswordEncoder passwordEncoder;
 
     private final BinaryContentEventPublisher binaryContentEventPublisher;
-    private final
+    private final UserEventPublisher userEventPublisher;
 
     @Transactional
     public UserResult createAccount(
@@ -156,8 +158,12 @@ public class UserApplication implements UserUseCase, RefreshTokenUseCase {
     @Override
     public UserResult updateUserRole(UUID userId, Role role) {
         User found = users.get(userId);
+        String oldRole = found.getRoleValue();
         User updated = found.updateRole(role);
+        String newRole = updated.getRoleValue();
+
         userSessions.expireSessions(updated.getId());
+        userEventPublisher.publish(RoleUpdatedEvent.of(updated.getId(), oldRole, newRole));
         return userResultAssembler.toResult(updated);
     }
 

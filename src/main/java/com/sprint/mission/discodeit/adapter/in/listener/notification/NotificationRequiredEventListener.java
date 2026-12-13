@@ -22,6 +22,8 @@ public class NotificationRequiredEventListener {
 
     @TransactionalEventListener
     public void on(RoleUpdatedEvent event) {
-
+        String title = "권한이 변경되었습니다.";
+        String content = String.format("%s -> %s", event.oldRole(), event.newRole());
+        useCase.create(event.userId(), title, content);
     }
 }

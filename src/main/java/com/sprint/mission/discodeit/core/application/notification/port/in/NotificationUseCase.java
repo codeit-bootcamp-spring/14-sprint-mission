@@ -9,4 +9,6 @@ public interface NotificationUseCase {
     void delete(UUID notificationId, UUID userId);
 
     List<NotificationResult> create(List<UUID> receiverIds, String title, String content);
+
+    NotificationResult create(UUID receiverId, String title, String content);
 }

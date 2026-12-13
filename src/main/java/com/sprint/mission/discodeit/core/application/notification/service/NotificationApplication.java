@@ -37,9 +37,18 @@ public class NotificationApplication implements NotificationUseCase {
     @Transactional
     @Override
     public List<NotificationResult> create(List<UUID> receiverIds, String title, String content) {
+        return createNotifications(receiverIds, title, content);
+    }
+
+    @Transactional
+    @Override
+    public NotificationResult create(UUID receiverId, String title, String content) {
+        return createNotifications(List.of(receiverId), title, content).getFirst();
+    }
+
+    private List<NotificationResult> createNotifications(List<UUID> receiverIds, String title, String content) {
         List<Notification> created = receiverIds.stream()
-                .map(receiverId ->
-                        Notification.create(receiverId, title, content))
+                .map(receiverId -> Notification.create(receiverId, title, content))
                 .toList();
         return notifications.saveAll(created).stream()
                 .map(NotificationResult::from)

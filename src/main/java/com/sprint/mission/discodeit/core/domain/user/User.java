@@ -93,4 +93,8 @@ public class User extends BaseUpdatableEntity {
         this.profileId = newProfileId;
         return Optional.ofNullable(replaced);
     }
+
+    public String getRoleValue() {
+        return this.role.toString();
+    }
 }
