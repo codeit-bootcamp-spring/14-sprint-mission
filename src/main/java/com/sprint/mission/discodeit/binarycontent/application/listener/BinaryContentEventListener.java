@@ -1,11 +1,14 @@
 package com.sprint.mission.discodeit.binarycontent.application.listener;
 
 import com.sprint.mission.discodeit.binarycontent.api.event.BinaryContentCreatedEvent;
+import com.sprint.mission.discodeit.binarycontent.api.event.S3UploadFailedEvent;
 import com.sprint.mission.discodeit.binarycontent.application.service.BinaryContentService;
 import com.sprint.mission.discodeit.binarycontent.domain.BinaryContentStatus;
 import com.sprint.mission.discodeit.binarycontent.domain.BinaryContentStorage;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.slf4j.MDC;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -18,6 +21,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
 public class BinaryContentEventListener {
     private final BinaryContentStorage binaryContentStorage;
     private final BinaryContentService binaryContentService;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Async("ioTaskExecutor")
     @TransactionalEventListener /* default가 afterCommit, 일단 db에 컨텐츠 커밋 트랜잭션 닫혀야 실행 = 트랜잭션 분리 */
@@ -34,6 +38,12 @@ public class BinaryContentEventListener {
         } catch (Exception e) {
             log.error("바이너리 데이터 저장 실패 - id={}", event.binaryContentId(), e);
             binaryContentService.updateStatus(event.binaryContentId(), BinaryContentStatus.FAIL);
+            eventPublisher.publishEvent(new S3UploadFailedEvent(
+                event.binaryContentId(),
+                MDC.get("requestId"),
+                "S3 파일 업로드 실패",
+                e.getMessage()
+            ));
         }
     }
 
