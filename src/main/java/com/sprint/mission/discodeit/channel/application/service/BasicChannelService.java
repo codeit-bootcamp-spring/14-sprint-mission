@@ -2,17 +2,17 @@ package com.sprint.mission.discodeit.channel.application.service;
 
 import com.sprint.mission.discodeit.channel.api.ChannelInfo;
 import com.sprint.mission.discodeit.channel.application.mapper.ChannelMapper;
-import com.sprint.mission.discodeit.channel.web.dto.ChannelDto;
+import com.sprint.mission.discodeit.channel.domain.Channel;
+import com.sprint.mission.discodeit.channel.domain.ChannelRepository;
 import com.sprint.mission.discodeit.channel.domain.ChannelType;
+import com.sprint.mission.discodeit.channel.domain.ReadStatus;
+import com.sprint.mission.discodeit.channel.domain.ReadStatusRepository;
+import com.sprint.mission.discodeit.channel.domain.exception.ChannelNotFoundException;
+import com.sprint.mission.discodeit.channel.domain.exception.PrivateChannelUpdateException;
+import com.sprint.mission.discodeit.channel.web.dto.ChannelDto;
 import com.sprint.mission.discodeit.channel.web.dto.PrivateChannelCreateRequest;
 import com.sprint.mission.discodeit.channel.web.dto.PublicChannelCreateRequest;
 import com.sprint.mission.discodeit.channel.web.dto.PublicChannelUpdateRequest;
-import com.sprint.mission.discodeit.channel.domain.exception.ChannelNotFoundException;
-import com.sprint.mission.discodeit.channel.domain.exception.PrivateChannelUpdateException;
-import com.sprint.mission.discodeit.channel.domain.Channel;
-import com.sprint.mission.discodeit.channel.domain.ReadStatus;
-import com.sprint.mission.discodeit.channel.domain.ChannelRepository;
-import com.sprint.mission.discodeit.channel.domain.ReadStatusRepository;
 import com.sprint.mission.discodeit.message.api.MessageCommandApi;
 import com.sprint.mission.discodeit.message.api.MessageQueryApi;
 import com.sprint.mission.discodeit.user.api.UserQueryApi;
@@ -23,6 +23,8 @@ import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,6 +42,7 @@ public class BasicChannelService implements ChannelService {
   private final ChannelMapper channelMapper;
 
   @Override
+  @CacheEvict(cacheNames = "channels", allEntries = true)
   @PreAuthorize("hasRole('CHANNEL_MANAGER')")
   public ChannelDto create(PublicChannelCreateRequest request) {
     log.info("공개 채널 생성 요청 - 입력 채널명: {}", request.name());
@@ -52,6 +55,7 @@ public class BasicChannelService implements ChannelService {
   }
 
   @Override
+  @CacheEvict(cacheNames = "channels", allEntries = true)
   @Transactional
   public ChannelDto create(PrivateChannelCreateRequest request) {
     log.info("비공개 채널 생성 시작 - 채널타입: {}", ChannelType.PRIVATE);
@@ -88,6 +92,7 @@ public class BasicChannelService implements ChannelService {
   }
 
   @Override
+  @Cacheable(cacheNames = "channels", key = "#userId")
   @PreAuthorize("#userId == principal.userDto.id()")
   public List<ChannelDto> findAllByUserId(UUID userId) {
     List<UUID> mySubscribedChannelIds = readStatusRepository.findAllByUserId(userId).stream()
@@ -105,6 +110,7 @@ public class BasicChannelService implements ChannelService {
 
   @Override
   @Transactional
+  @CacheEvict(cacheNames = "channels", allEntries = true)
   @PreAuthorize("hasRole('CHANNEL_MANAGER')")
   public ChannelDto update(UUID channelId, PublicChannelUpdateRequest request) {
     log.info("채널 업데이트 요청 - 채널아이디: {}", channelId);
@@ -121,6 +127,7 @@ public class BasicChannelService implements ChannelService {
 
   @Override
   @Transactional
+  @CacheEvict(cacheNames = "channels", allEntries = true)
   @PreAuthorize("hasRole('CHANNEL_MANAGER')")
   public void delete(UUID channelId) {
     log.info("채널 삭제 요청 - 채널아이디: {}", channelId);

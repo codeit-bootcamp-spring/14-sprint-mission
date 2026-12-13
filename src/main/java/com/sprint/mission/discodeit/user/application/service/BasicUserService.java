@@ -25,6 +25,8 @@ import java.util.UUID;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -44,6 +46,7 @@ public class BasicUserService implements UserService {
 
   @Override
   @Transactional
+  @CacheEvict(cacheNames = "users", allEntries = true)
   public UserDto create(UserCreateRequest userCreateRequest,
       Optional<BinaryContentCreateCommand> optionalProfileCreateRequest) {
     log.info("유저 생성 요청 - 입력 이름: {} 입력 이메일: {}", userCreateRequest.username(), userCreateRequest.email());
@@ -107,6 +110,7 @@ public class BasicUserService implements UserService {
   }
 
   @Override
+  @CacheEvict(cacheNames = "users", allEntries = true)
   @Transactional
   public UserInfo updateRole(UUID userId, Role newRole) {
     User user = userRepository.findById(userId)
@@ -127,6 +131,7 @@ public class BasicUserService implements UserService {
   }
 
   @Override
+  @Cacheable(cacheNames = "users", key = "'all'")
   public List<UserDto> findAll() {
     return userRepository.findAll()
         .stream()
@@ -135,6 +140,7 @@ public class BasicUserService implements UserService {
   }
 
   @Override
+  @CacheEvict(cacheNames = "users", key = "'all'")
   @PreAuthorize("principal.userDto.id() == #userId")
   @Transactional
   public UserDto update(UUID userId, UserUpdateRequest userUpdateRequest,
@@ -185,6 +191,7 @@ public class BasicUserService implements UserService {
   /* 안의 값이 boolean 판별되야함
    * true면 메서드 실행, false면 403 권한예외 발생 */
   @Override
+  @CacheEvict(cacheNames = "users", allEntries = true)
   @PreAuthorize("principal.userDto.id() == #userId")
   @Transactional
   public void delete(UUID userId) {
