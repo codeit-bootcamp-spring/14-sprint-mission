@@ -62,7 +62,7 @@ public class JwtTokenProvider {
       if (role == null) {
         throw new InvalidTokenException("JWT 역할이 없습니다.");
       }
-      return new JwtPrincipal(UUID.fromString(claims.getSubject()), Role.valueOf(role));
+      return new JwtPrincipal(UUID.fromString(claims.getSubject()), Role.valueOf(role), claims.getIssueTime().toInstant());
     } catch (ParseException | IllegalArgumentException e) {
       throw new InvalidTokenException("JWT 사용자 정보가 유효하지 않습니다.", e);
     }

@@ -10,6 +10,16 @@ spring:
   profiles:
     default: dev
 
+  cache:
+    type: redis
+    redis:
+      enable-statistics: true
+
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+
   servlet:
     multipart:
       max-file-size: 20MB
@@ -33,6 +43,9 @@ logging:
     root: info
 
 management:
+  observations:
+    annotations:
+      enabled: true
   endpoints:
     web:
       exposure:

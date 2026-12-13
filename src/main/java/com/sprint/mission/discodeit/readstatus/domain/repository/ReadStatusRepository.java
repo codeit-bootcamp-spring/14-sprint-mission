@@ -15,6 +15,7 @@ import org.springframework.data.repository.query.Param;
 public interface ReadStatusRepository extends JpaRepository<ReadStatus, UUID> {
     List<ReadStatus> findAllByChannelId(UUID channelId);
     List<ReadStatus> findAllByUserId(UUID userId);
+    List<ReadStatus> findAllByChannelIdAndEnabledTrue(UUID channelId);
 
     boolean existsByUserAndChannel(User user, Channel channel);
 

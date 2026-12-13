@@ -3,6 +3,7 @@ package com.sprint.mission.discodeit.user.domain.repository;
 import com.sprint.mission.discodeit.global.exception.CustomErrorCode;
 import com.sprint.mission.discodeit.global.exception.CustomException;
 import com.sprint.mission.discodeit.message.domain.entity.Message;
+import com.sprint.mission.discodeit.user.domain.entity.Role;
 import com.sprint.mission.discodeit.user.domain.entity.User;
 import java.util.List;
 import java.util.Optional;
@@ -23,6 +24,7 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     boolean existsByName(String name);
     boolean existsByEmail(String email);
     Optional<User> findByName(String name);
+    List<User> findAllByRole(Role role);
 
     default User getByNameOrThrow(String name) {
         return findByName(name).orElseThrow(() -> new CustomException(CustomErrorCode.USER_AUTH_MISMATCH));

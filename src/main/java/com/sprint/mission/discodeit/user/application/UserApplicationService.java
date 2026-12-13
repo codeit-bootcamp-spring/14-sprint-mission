@@ -6,8 +6,10 @@ import com.sprint.mission.discodeit.global.exception.CustomErrorCode;
 import com.sprint.mission.discodeit.global.exception.CustomException;
 import com.sprint.mission.discodeit.mapper.UserMapper;
 import com.sprint.mission.discodeit.mapper.UserStatusMapper;
+import com.sprint.mission.discodeit.user.domain.entity.Role;
 import com.sprint.mission.discodeit.user.domain.entity.User;
 import com.sprint.mission.discodeit.user.domain.entity.UserStatus;
+import com.sprint.mission.discodeit.user.domain.event.RoleUpdatedEvent;
 import com.sprint.mission.discodeit.user.domain.repository.UserRepository;
 import com.sprint.mission.discodeit.user.domain.repository.UserStatusRepository;
 import com.sprint.mission.discodeit.user.domain.service.UserService;
@@ -22,8 +24,10 @@ import java.util.Objects;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.access.prepost.PreAuthorize;
+import com.sprint.mission.discodeit.global.annotation.FreshRole;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -41,6 +45,8 @@ public class UserApplicationService {
 
     private final UserMapper userMapper;
     private final UserStatusMapper userStatusMapper;
+
+    private final ApplicationEventPublisher publisher;
 
     @Transactional
     public UserResponseDTO createAccount(UserCreateRequestDTO request, MultipartFile profileImage) {
@@ -78,6 +84,7 @@ public class UserApplicationService {
         userRepository.delete(user);
     }
 
+    @Cacheable(cacheNames = "allUsers")
     @Transactional
     public List<UserResponseDTO> findAllUser(){
         List<User> userList = userRepository.findAllWithProfileImageAndUserStatus();
@@ -140,11 +147,13 @@ public class UserApplicationService {
     }
 
     @Transactional
-    @PreAuthorize("hasRole('ADMIN')")
+    @FreshRole("ADMIN")
     public UserResponseDTO updateUserRole(UserRoleUpdateRequestDTO request){
       User user = userRepository.getByIdOrThrow(request.userId());
+      Role prevRole = user.getRole();
 
       user.updateRole(request.newRole());
+      publisher.publishEvent(new RoleUpdatedEvent(user.getId(), prevRole, request.newRole()));
 
       return userMapper.toResponse(user);
     }

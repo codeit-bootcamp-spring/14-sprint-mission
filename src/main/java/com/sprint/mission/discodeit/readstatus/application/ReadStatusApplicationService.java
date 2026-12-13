@@ -31,7 +31,7 @@ public class ReadStatusApplicationService {
     public ReadStatusResponseDTO createReadStatus(ReadStatusCreateRequestDTO readStatusCreateRequestDTO){
         User user = userRepository.getByIdOrThrow(readStatusCreateRequestDTO.userId());
         Channel channel = channelRepository.getByIdOrThrow(readStatusCreateRequestDTO.channelId());
-        ReadStatus readStatus = ReadStatus.init(user, channel, readStatusCreateRequestDTO.lastReadAt());
+        ReadStatus readStatus = ReadStatus.init(user, channel, readStatusCreateRequestDTO.lastReadAt(), channel.isPrivate());
 
         ReadStatus createdReadStatus = readStatusService.createReadStatus(readStatus);
 
@@ -48,10 +48,12 @@ public class ReadStatusApplicationService {
     }
 
     @Transactional
-    public ReadStatusResponseDTO updateReadStatusReadTime(UUID readStatusId, Instant updateTime) {
+    public ReadStatusResponseDTO updateReadStatus(UUID readStatusId, Instant updateTime, Boolean notificationEnabled) {
 
         ReadStatus readStatus = readStatusRepository.getByIdOrThrow(readStatusId);
+
         readStatus.updateReadTime(updateTime);
+        readStatus.updateNotificationEnabled(notificationEnabled);
 
         return readStatusMapper.toResponse(readStatus);
     }

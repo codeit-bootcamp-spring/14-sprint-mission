@@ -47,10 +47,14 @@ public class ReadStatusController {
     @PatchMapping("/{readStatusId}")
     public ResponseEntity<ReadStatusResponseDTO> updateReadStatus(
         @PathVariable UUID readStatusId,
-        @RequestBody ReadStatusUpdateRequestDTO readStatusUpdateRequestDTO)
+        @Valid @RequestBody ReadStatusUpdateRequestDTO readStatusUpdateRequestDTO)
     {
         ReadStatusResponseDTO response = readStatusApplicationService
-            .updateReadStatusReadTime(readStatusId, readStatusUpdateRequestDTO.newLastReadAt());
+            .updateReadStatus(
+                readStatusId,
+                readStatusUpdateRequestDTO.newLastReadAt(),
+                readStatusUpdateRequestDTO.newNotificationEnabled()
+            );
 
         return ResponseEntity.status(HttpStatus.OK)
             .body(response);

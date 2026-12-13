@@ -39,16 +39,24 @@ public class ReadStatus extends BaseUpdatableEntity {
     @Column(name = "last_read_at", nullable = false)
     Instant lastReadAt;
 
-    static public ReadStatus init(User user, Channel channel, Instant lastReadAt){
+    @Column(name = "notification_enabled", nullable = false)
+    boolean enabled;
+
+    static public ReadStatus init(User user, Channel channel, Instant lastReadAt, boolean enabled){
         return ReadStatus.builder()
             .user(user)
             .channel(channel)
             .lastReadAt(lastReadAt)
+            .enabled(enabled)
             .build();
     }
 
     //채널 입장 / 활동 / 퇴장 시 마다 호출
     public void updateReadTime(Instant updateTime){
         this.lastReadAt = updateTime;
+    }
+
+    public void updateNotificationEnabled(boolean enabled){
+        this.enabled = enabled;
     }
 }

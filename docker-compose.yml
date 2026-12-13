@@ -36,6 +36,13 @@ services:
       - postgres-data:/var/lib/postgresql/data
       - ./src/main/resources/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
 
+  redis:
+    image: redis:7
+    container_name: discodeit-redis
+    command: redis-server --maxmemory 256mb --maxmemory-policy allkeys-lru --save "" --appendonly no
+    ports:
+      - "6379:6379"
+
 volumes:
   binary-content-data:
   postgres-data:

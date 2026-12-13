@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.core.io.InputStreamResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.ResponseEntity;
@@ -28,6 +29,8 @@ public class BinaryApplicationService {
     private final BinaryContentStorage fileStorage;
     private final BinaryContentMapper binaryContentMapper;
 
+    private final ApplicationEventPublisher eventPublisher;
+
     @Transactional
     public BinaryContent storeMultipartFile(MultipartFile multipartFile) {
 
@@ -40,7 +43,7 @@ public class BinaryApplicationService {
         BinaryContent saved = binaryContentRepository.save(binaryContent);
 
         try{
-            fileStorage.put(saved.getId(), multipartFile.getBytes());
+            eventPublisher.publishEvent(new BinaryContentCreatedEvent(saved.getId(), multipartFile.getBytes()));
         }catch (IOException e){
             log.error("바이트 데이터 추출 실패", e);
             throw new CustomException(CustomErrorCode.FILE_STORE_FAILED);

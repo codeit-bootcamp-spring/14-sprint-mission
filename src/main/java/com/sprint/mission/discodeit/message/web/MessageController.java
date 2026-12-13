@@ -6,6 +6,7 @@ import com.sprint.mission.discodeit.message.web.dto.req.MessageCreateRequestDTO;
 import com.sprint.mission.discodeit.message.web.dto.req.MessageUpdateRequestDTO;
 import com.sprint.mission.discodeit.message.web.dto.res.MessageResponseDTO;
 import com.sprint.mission.discodeit.global.security.JwtPrincipal;
+import io.micrometer.core.annotation.Timed;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
@@ -44,6 +45,7 @@ public class MessageController {
             .body(response);
     }
 
+    @Timed("message.create.async")
     @PostMapping
     public ResponseEntity<MessageResponseDTO> inputMessage(
         @Valid @RequestPart(value = "messageCreateRequest") MessageCreateRequestDTO request,

@@ -14,8 +14,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
 public interface MessageRepository extends JpaRepository<Message, UUID> {
-    default Message getByIdOrThrow(UUID channelId) {
-        return findById(channelId).orElseThrow(() -> new CustomException(CustomErrorCode.MESSAGE_NOT_FOUND));
+    default Message getByIdOrThrow(UUID messageId) {
+        return findById(messageId).orElseThrow(() -> new CustomException(CustomErrorCode.MESSAGE_NOT_FOUND));
     }
 
     // findLastMessage

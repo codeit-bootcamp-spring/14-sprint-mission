@@ -30,7 +30,9 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
+import com.sprint.mission.discodeit.global.annotation.FreshRole;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -45,7 +47,8 @@ public class ChannelApplicationService {
     private final ChannelMapper channelMapper;
     private final UserMapper userMapper;
 
-    @PreAuthorize("hasRole('CHANNEL_MANAGER')")
+    @CacheEvict(cacheNames = "channelsByUser", allEntries = true)
+    @FreshRole("CHANNEL_MANAGER")
     public ChannelResponseDTO makePublicChannel(ChannelPublicCreateRequestDTO request) {
         Channel channel = Channel.init(
             request.name(),
@@ -63,6 +66,7 @@ public class ChannelApplicationService {
         2. 유저아이디 리스트로 들어온 것 + 채널 아이디 정보로 리드스테이터스 개체 일일이 생성
         3. 생성된 모든 개체 리드스테이터스 저장
      */
+    @CacheEvict(cacheNames = "channelsByUser", allEntries = true)
     @Transactional
     public ChannelResponseDTO makePrivateChannel(
         ChannelPrivateCreateRequestDTO request
@@ -78,7 +82,7 @@ public class ChannelApplicationService {
 
         Instant lastReadAt = Instant.now();     // 채널 생성 시점 - 낫널
         List<ReadStatus> readStatuses = userList.stream()
-            .map(user -> ReadStatus.init(user, saved, lastReadAt)
+            .map(user -> ReadStatus.init(user, saved, lastReadAt, saved.isPrivate())
             )
             .toList();
 
@@ -88,7 +92,8 @@ public class ChannelApplicationService {
         return channelMapper.toResponse(saved, userList,null);
     }
 
-    @PreAuthorize("hasRole('CHANNEL_MANAGER')")
+    @CacheEvict(cacheNames = "channelsByUser", allEntries = true)
+    @FreshRole("CHANNEL_MANAGER")
     public void deleteChannel(UUID channelId){
         Channel channel = channelRepository.getByIdOrThrow(channelId);
         channelRepository.delete(channel);
@@ -100,6 +105,7 @@ public class ChannelApplicationService {
     /*
         입장 가능한 채널 목록
      */
+    @Cacheable(cacheNames = "channelsByUser", key = "#userId")
     @Transactional
     public List<ChannelResponseDTO> findAllChannelByUserId(UUID userId){
         userRepository.validateExistsById(userId);
@@ -132,8 +138,9 @@ public class ChannelApplicationService {
                     .toList();
     }
 
+    @CacheEvict(cacheNames = "channelsByUser", allEntries = true)
     @Transactional
-    @PreAuthorize("hasRole('CHANNEL_MANAGER')")
+    @FreshRole("CHANNEL_MANAGER")
     public ChannelResponseDTO updateChannel(UUID channelId, ChannelUpdateRequestDTO request) {
         Channel channel = channelRepository.getByIdOrThrow(channelId);
         channel.updateChannelNameAndDescription(request.newName(), request.newDescription());

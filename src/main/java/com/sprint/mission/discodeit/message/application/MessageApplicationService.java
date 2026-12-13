@@ -9,6 +9,7 @@ import com.sprint.mission.discodeit.global.exception.CustomException;
 import com.sprint.mission.discodeit.global.pagination.PageResponse;
 import com.sprint.mission.discodeit.mapper.MessageMapper;
 import com.sprint.mission.discodeit.message.domain.entity.Message;
+import com.sprint.mission.discodeit.message.domain.event.MessageCreatedEvent;
 import com.sprint.mission.discodeit.message.domain.repository.MessageRepository;
 import com.sprint.mission.discodeit.user.domain.entity.User;
 import com.sprint.mission.discodeit.user.domain.repository.UserRepository;
@@ -18,6 +19,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
 import org.springframework.stereotype.Service;
@@ -33,6 +35,8 @@ public class MessageApplicationService {
     private final MessageRepository messageRepository;
     private final MessageMapper messageMapper;
 
+    private final ApplicationEventPublisher publisher;
+
     @Transactional
     public MessageResponseDTO createMessage(MessageCreateRequestDTO request, List<MultipartFile> files){
         User user = userRepository.getByIdOrThrow(request.authorId());
@@ -43,6 +47,8 @@ public class MessageApplicationService {
             List<BinaryContent> attachments = binaryApplicationService.storeMultipartFiles(files);
             message.updateMessageImagesField(attachments);
         }
+
+        publisher.publishEvent(new MessageCreatedEvent(message.getId()));
 
         return messageMapper.toResponse(messageRepository.save(message));
     }
