@@ -31,6 +31,7 @@ public class Notification implements Serializable {
     @Column(nullable = false)
     private String title;
 
+    @Column(columnDefinition = "TEXT")
     private String content;
 
     public Notification(UUID receiverId, String title, String content) {
