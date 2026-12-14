@@ -1,7 +1,7 @@
 package com.sprint.mission.discodeit.event.listener;
 
 import com.sprint.mission.discodeit.event.MessageCreatedEvent;
-import com.sprint.mission.discodeit.event.RoleUpdateEvent;
+import com.sprint.mission.discodeit.event.RoleUpdatedEvent;
 import com.sprint.mission.discodeit.repository.ReadStatusRepository;
 import com.sprint.mission.discodeit.service.NotificationService;
 import lombok.RequiredArgsConstructor;
@@ -35,7 +35,7 @@ public class NotificationRequiredEventListener {
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    public void on(RoleUpdateEvent event) {
+    public void on(RoleUpdatedEvent event) {
         String title = "권한이 변경되었습니다.";
         String content = event.oldRole() +" -> " +event.newRole();
 

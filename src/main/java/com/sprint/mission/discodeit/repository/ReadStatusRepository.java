@@ -20,9 +20,9 @@ public interface ReadStatusRepository extends JpaRepository<ReadStatus, UUID> {
   List<ReadStatus> findAllByChannelIdWithUser(@Param("channelId") UUID channelId);
 
   // 해당 채널에서 알림을 켜 둔 사용자 id 목록 (보낸 사람 제외)
-  @Query("SELECT r.user.id FROM ReadStatus r"
-  + "WHERE r.channel.id= :channelId"
-  +"AND r.notificationEnabled = true"
+  @Query("SELECT r.user.id FROM ReadStatus r "
+  + "WHERE r.channel.id= :channelId "
+  + "AND r.notificationEnabled = true "
   + "AND r.user.id <> :excludeUserId")
   List<UUID> findNotificationReceiverIds(@Param("channelId") UUID channelId,
                                          @Param("excludeUserId") UUID excludeUserId);
