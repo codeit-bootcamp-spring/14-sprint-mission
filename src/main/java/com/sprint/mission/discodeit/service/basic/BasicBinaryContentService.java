@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -84,6 +85,7 @@ public class BasicBinaryContentService implements BinaryContentService {
 
   // 업로드 리스너는 메인 트랜잭션이 "커밋된 뒤"에 실행되므로,
   // 상태 변경은 반드시 새 트랜잭션에서 수행해야 DB에 반영된다.
+  @CacheEvict(cacheNames = {"users", "channels"}, allEntries = true)
   @Transactional(propagation = Propagation.REQUIRES_NEW)
   @Override
   public BinaryContentDto updateStatus(UUID binaryContentId, BinaryContentStatus status) {

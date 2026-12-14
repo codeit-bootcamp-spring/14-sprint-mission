@@ -9,6 +9,10 @@ import com.sprint.mission.discodeit.repository.NotificationRepository;
 import com.sprint.mission.discodeit.service.NotificationService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.Cache;
+import org.springframework.cache.CacheManager;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,7 +27,9 @@ public class BasicNotificationService implements NotificationService {
 
     private final NotificationRepository notificationRepository;
     private final NotificationMapper notificationMapper;
+    private final CacheManager cacheManager;
 
+    @Cacheable(cacheNames = "notifications", key = "#receiverId")
     @Transactional(readOnly = true)
     @Override
     public List<NotificationDto> findAllByReceiverId(UUID receiverId) {
@@ -35,6 +41,7 @@ public class BasicNotificationService implements NotificationService {
         log.info("알림 목록 조회 완료: receiverId={}, count={}", receiverId, notifications.size());
         return notifications;
     }
+    @CacheEvict(cacheNames = "notifications", key = "#receiverId")
     @Transactional
     @Override
     public void delete(UUID notificationId, UUID receiverId) {
@@ -62,6 +69,12 @@ public class BasicNotificationService implements NotificationService {
                 .map(receiverId -> new Notification(receiverId, title, content))
                 .toList();
         notificationRepository.saveAll(notifications);
+
+        // 받는 사람마다 알림 목록 캐시를 비운다
+        Cache cache = cacheManager.getCache("notifications");
+        if (cache != null) {
+            receiverIds.forEach(cache::evict);
+        }
         log.info("알림 생성 완료: count={}, title={}", notifications.size(), title);
     }
 }
