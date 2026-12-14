@@ -6,8 +6,8 @@ import com.sprint.mission.discodeit.binarycontent.domain.BinaryContent;
 import com.sprint.mission.discodeit.common.DeletionEvent;
 import com.sprint.mission.discodeit.message.application.provided.command.MessageCommand;
 import com.sprint.mission.discodeit.readstatus.application.provided.command.ReadStatusCommand;
+import com.sprint.mission.discodeit.user.application.dto.RoleUpdatedEvent;
 import com.sprint.mission.discodeit.user.application.dto.UserDto;
-import com.sprint.mission.discodeit.user.application.dto.UserRoleChanged;
 import com.sprint.mission.discodeit.user.application.dto.UserStatusDto;
 import com.sprint.mission.discodeit.user.application.mapper.UserMapper;
 import com.sprint.mission.discodeit.user.application.mapper.UserStatusMapper;
@@ -95,10 +95,14 @@ public class UserAppService implements UserRegister, UserModifier, UserRemover, 
     User user = entityFinder.getEntityById(userId);
 
     if (user.getRole() != role) {
-      log.info("before userId={} role={}", user.getId(), user.getRole());
+
+      Role previousRole = user.getRole();
+
       user.updateRole(role);
-      log.info("after userId={} role={}", user.getId(), user.getRole());
-      eventPublisher.publishEvent(UserRoleChanged.to(userId));
+
+      log.info("after userId={} previousRole={} newRole={}", user.getId(), previousRole,
+          user.getRole());
+      eventPublisher.publishEvent(RoleUpdatedEvent.to(userId, previousRole, user.getRole()));
     }
 
     return userMapper.toDto(user);

@@ -47,6 +47,10 @@ public enum ErrorCode {
   ),
   SIGN_FAILED(
       "jwt 서명 실패"
+  ), NOTIFICATION_NOT_FOUND(
+      "존재하지 않는 알림입니다."
+  ), NOTIFICATION_ACCESS_DENIED(
+      "잘못된 요청입니다."
   );
 
 
