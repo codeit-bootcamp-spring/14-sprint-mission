@@ -26,16 +26,19 @@ public class JwtTokenProvider {
     private final long accessTokenExpirationMs;
     @Getter
     private final long refreshTokenExpirationMs;
+    private final boolean cookieSecure;
 
     public JwtTokenProvider(
         @Value("${jwt.secret}") String secret,
         @Value("${jwt.access-token-expiration-ms}") long accessTokenExpirationMs,
-        @Value("${jwt.refresh-token-expiration-ms}") long refreshTokenExpirationMs) throws JOSEException {
+        @Value("${jwt.refresh-token-expiration-ms}") long refreshTokenExpirationMs,
+        @Value("${jwt.cookie-secure:true}") boolean cookieSecure) throws JOSEException {
         byte[] secretBytes = secret.getBytes(StandardCharsets.UTF_8);
         this.signer = new MACSigner(secretBytes);     // 32바이트 미만이면 여기서 예외
         this.verifier = new MACVerifier(secretBytes);
         this.accessTokenExpirationMs = accessTokenExpirationMs;
         this.refreshTokenExpirationMs = refreshTokenExpirationMs;
+        this.cookieSecure = cookieSecure;
     }
 
     // ===== 발급 =====
@@ -76,24 +79,20 @@ public class JwtTokenProvider {
     }
 
     // ===== 검증 =====
-    public boolean validateToken(String token) {
+    public TokenValidation validateToken(String token) {
         try {
             SignedJWT jwt = SignedJWT.parse(token);
-
             if (!jwt.verify(verifier)) {
-                log.debug("JWT 서명 불일치");
-                return false;
+                return new TokenValidation(TokenStatus.INVALID, null);   // 위조
             }
-
-            Date expiration = jwt.getJWTClaimsSet().getExpirationTime();
-            if (expiration == null || expiration.before(new Date())) {
-                log.debug("만료된 JWT 토큰");
-                return false;
+            JWTClaimsSet claims = jwt.getJWTClaimsSet();
+            Date exp = claims.getExpirationTime();
+            if (exp == null || exp.before(new Date())) {
+                return new TokenValidation(TokenStatus.EXPIRED, null);   // 만료
             }
-            return true;
+            return new TokenValidation(TokenStatus.VALID, claims);
         } catch (ParseException | JOSEException e) {
-            log.debug("유효하지 않은 JWT 토큰");
-            return false;
+            return new TokenValidation(TokenStatus.INVALID, null);       // 형식 깨짐
         }
     }
     public static final String REFRESH_TOKEN_COOKIE = "REFRESH_TOKEN";
@@ -101,7 +100,7 @@ public class JwtTokenProvider {
     public ResponseCookie createRefreshTokenCookie(String refreshToken) {
         return ResponseCookie.from(REFRESH_TOKEN_COOKIE, refreshToken)
             .httpOnly(true)
-            .secure(true)
+            .secure(cookieSecure)
             .sameSite("Strict")
             .path("/api/auth")
             .maxAge(Duration.ofMillis(refreshTokenExpirationMs))
@@ -110,7 +109,7 @@ public class JwtTokenProvider {
     public ResponseCookie createExpiredRefreshTokenCookie() {
         return ResponseCookie.from(REFRESH_TOKEN_COOKIE, "")
             .httpOnly(true)
-            .secure(true)
+            .secure(cookieSecure)
             .sameSite("Strict")
             .path("/api/auth")   // 발급할 때랑 반드시 같아야 함
             .maxAge(0)           // 즉시 만료 → 브라우저가 삭제
@@ -118,27 +117,6 @@ public class JwtTokenProvider {
     }
 
 
-    public UUID getUserId(String token) {
-        return UUID.fromString(getClaims(token).getSubject());
-    }
 
-    public Role getRole(String token) {
-        return Role.valueOf((String) getClaims(token).getClaim("role"));
-    }
 
-    public boolean isRefreshToken(String token) {
-        return "refresh".equals(getClaims(token).getClaim("type"));
-    }
-
-    private JWTClaimsSet getClaims(String token) {
-        try {
-            return SignedJWT.parse(token).getJWTClaimsSet();
-        } catch (ParseException e) {
-            throw new IllegalArgumentException("유효하지 않은 JWT 토큰", e);
-        }
-    }
-
-    public String getUsername(String token) {
-        return (String) getClaims(token).getClaim("username");
-    }
 }

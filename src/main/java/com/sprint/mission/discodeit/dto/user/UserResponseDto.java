@@ -23,5 +23,9 @@ public record UserResponseDto(
             online,
             user.getRole()
         );
+
+    }
+    public UserResponseDto withOnline(boolean online) {
+        return new UserResponseDto(id, username, email, profile, online, role);
     }
 }

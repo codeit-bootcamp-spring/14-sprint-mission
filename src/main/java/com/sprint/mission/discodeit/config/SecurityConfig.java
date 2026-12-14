@@ -80,7 +80,7 @@ public class SecurityConfig {
 
             )
             .addFilterBefore(
-                new JwtAuthenticationFilter(jwtTokenProvider, userDetailsService, jwtRegistry),
+                new JwtAuthenticationFilter(jwtTokenProvider, jwtRegistry),
                 UsernamePasswordAuthenticationFilter.class);
 
 

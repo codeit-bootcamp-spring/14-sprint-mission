@@ -5,6 +5,7 @@ import java.util.Queue;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.atomic.AtomicBoolean;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -64,12 +65,19 @@ public class InMemoryJwtRegistry implements JwtRegistry {
     }
 
     @Override
-    public void rotateJwtInformation(String refreshToken, JwtInformation newJwtInformation) {
+    public boolean rotateJwtInformation(String refreshToken, JwtInformation newJwtInformation) {
+        AtomicBoolean rotated = new AtomicBoolean(false);
+
         origin.computeIfPresent(newJwtInformation.userId(), (userId, queue) -> {
-            queue.removeIf(info -> info.refreshToken().equals(refreshToken));   // 옛날 거 빼고
-            queue.add(newJwtInformation);                                       // 새 거 넣기
+            boolean removed = queue.removeIf(info -> info.refreshToken().equals(refreshToken));
+            if (removed) {
+                queue.add(newJwtInformation);
+                rotated.set(true);
+            }
             return queue;
         });
+
+        return rotated.get();
     }
 
     @Override
@@ -78,7 +86,7 @@ public class InMemoryJwtRegistry implements JwtRegistry {
         for (UUID userId : origin.keySet()) {
             origin.computeIfPresent(userId, (key, queue) -> {
                 // Refresh Token이 만료됐으면 그 로그인은 완전히 끝난 것
-                queue.removeIf(info -> !jwtTokenProvider.validateToken(info.refreshToken()));
+                queue.removeIf(info -> !jwtTokenProvider.validateToken(info.refreshToken()).isValid());
                 return queue.isEmpty() ? null : queue;   // null을 반환하면 Map에서 키가 삭제됨
             });
         }

@@ -22,8 +22,12 @@ public class CustomAuthenticationEntryPoint implements AuthenticationEntryPoint 
     @Override
     public void commence(HttpServletRequest request, HttpServletResponse response,
         AuthenticationException authException) throws IOException {
+        boolean expired = "TOKEN_EXPIRED".equals(request.getAttribute("jwtError"));
+
         ErrorResponse body = new ErrorResponse(
-            Instant.now(), "UNAUTHORIZED", "인증이 필요합니다.",
+            Instant.now(),
+            expired ? "TOKEN_EXPIRED" : "UNAUTHORIZED",
+            expired ? "토큰이 만료되었습니다." : "인증이 필요합니다.",
             Map.of(), authException.getClass().getSimpleName(), HttpStatus.UNAUTHORIZED.value());
 
         response.setStatus(HttpStatus.UNAUTHORIZED.value());

@@ -48,7 +48,7 @@ public class AuthController {
     @PutMapping("/role")
     public ResponseEntity<UserResponseDto> updateRole(
         @AuthenticationPrincipal DiscodeitUserDetails principal,
-        @RequestBody UserRoleUpdateRequestDto request) {
+        @Valid @RequestBody UserRoleUpdateRequestDto request) {
 
         UserResponseDto response = userService.updateRole(
             principal.getUserDto().id(),

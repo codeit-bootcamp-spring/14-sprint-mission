@@ -29,10 +29,9 @@ public class JwtLogoutHandler implements LogoutHandler {
                 .filter(cookie -> cookie.getName().equals(JwtTokenProvider.REFRESH_TOKEN_COOKIE))
                 .findFirst()
                 .ifPresent(cookie -> {
-                    String refreshToken = cookie.getValue();
-                    if (jwtTokenProvider.validateToken(refreshToken)) {
-                        UUID userId = jwtTokenProvider.getUserId(refreshToken);
-                        jwtRegistry.invalidateJwtInformationByUserId(userId);
+                    TokenValidation result = jwtTokenProvider.validateToken(cookie.getValue());
+                    if (result.isValid()) {
+                        jwtRegistry.invalidateJwtInformationByUserId(result.userId());
                     }
                 });
         }
