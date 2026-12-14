@@ -10,6 +10,7 @@ import com.sprint.mission.discodeit.service.NotificationService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
@@ -48,5 +49,19 @@ public class BasicNotificationService implements NotificationService {
 
         notificationRepository.delete(notification);
         log.info("알림 삭제 완료: id={}", notificationId);
+    }
+
+    // AFTER_COMMIT 리스너에서 호출되므로 새 트랜잭션에서 저장해야 DB에 반영된다.
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Override
+    public void create(List<UUID> receiverIds, String title, String content) {
+        if (receiverIds.isEmpty()) {
+            return;
+        }
+        List<Notification> notifications = receiverIds.stream()
+                .map(receiverId -> new Notification(receiverId, title, content))
+                .toList();
+        notificationRepository.saveAll(notifications);
+        log.info("알림 생성 완료: count={}, title={}", notifications.size(), title);
     }
 }
