@@ -24,43 +24,27 @@ import com.sprint.mission.discodeit.service.UserService;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import com.sprint.mission.discodeit.support.TestAuth;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.web.context.WebApplicationContext;
 import org.springframework.transaction.annotation.Transactional;
 
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Transactional
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class BinaryContentApiIntegrationTest {
 
   @Autowired
   private MockMvc mockMvc;
-
-  @Autowired
-  private WebApplicationContext context;
-
-  // 모든 API 가 인증 + CSRF 를 요구하므로, ADMIN 으로 로그인한 상태에서 CSRF 토큰을 붙여 요청합니다.
-  @BeforeEach
-  void setUpSecurity() throws Exception {
-    mockMvc = TestAuth.mockMvcWithCsrf(context);
-    TestAuth.loginAsAdmin();
-  }
-
-  @AfterEach
-  void tearDownSecurity() {
-    TestAuth.logout();
-  }
 
   @Autowired
   private ObjectMapper objectMapper;
@@ -78,6 +62,7 @@ class BinaryContentApiIntegrationTest {
   private MessageService messageService;
 
   @Test
+  @WithMockUser(roles = "CHANNEL_MANAGER")
   @DisplayName("바이너리 컨텐츠 조회 API 통합 테스트")
   void findBinaryContent_Success() throws Exception {
     // Given
@@ -100,7 +85,8 @@ class BinaryContentApiIntegrationTest {
     // 첨부파일이 있는 메시지 생성
     MessageCreateRequest messageRequest = new MessageCreateRequest(
         "첨부파일이 있는 메시지입니다.",
-        channel.id()
+        channel.id(),
+        user.id()
     );
 
     byte[] fileContent = "테스트 파일 내용입니다.".getBytes();
@@ -110,7 +96,7 @@ class BinaryContentApiIntegrationTest {
         fileContent
     );
 
-    MessageDto message = messageService.create(user.id(), messageRequest, List.of(attachmentRequest));
+    MessageDto message = messageService.create(messageRequest, List.of(attachmentRequest));
     UUID binaryContentId = message.attachments().get(0).id();
 
     // When & Then
@@ -123,6 +109,7 @@ class BinaryContentApiIntegrationTest {
   }
 
   @Test
+  @WithMockUser(roles = "USER")
   @DisplayName("존재하지 않는 바이너리 컨텐츠 조회 API 통합 테스트")
   void findBinaryContent_Failure_NotFound() throws Exception {
     // Given
@@ -134,6 +121,7 @@ class BinaryContentApiIntegrationTest {
   }
 
   @Test
+  @WithMockUser(roles = "CHANNEL_MANAGER")
   @DisplayName("여러 바이너리 컨텐츠 조회 API 통합 테스트")
   void findAllBinaryContentsByIds_Success() throws Exception {
     // Given
@@ -153,7 +141,8 @@ class BinaryContentApiIntegrationTest {
 
     MessageCreateRequest messageRequest = new MessageCreateRequest(
         "첨부파일이 있는 메시지입니다.",
-        channel.id()
+        channel.id(),
+        user.id()
     );
 
     // 첫 번째 첨부파일
@@ -172,7 +161,6 @@ class BinaryContentApiIntegrationTest {
 
     // 첨부파일 두 개를 가진 메시지 생성
     MessageDto message = messageService.create(
-        user.id(),
         messageRequest,
         List.of(attachmentRequest1, attachmentRequest2)
     );
@@ -191,6 +179,7 @@ class BinaryContentApiIntegrationTest {
   }
 
   @Test
+  @WithMockUser(roles = "CHANNEL_MANAGER")
   @DisplayName("바이너리 컨텐츠 다운로드 API 통합 테스트")
   void downloadBinaryContent_Success() throws Exception {
     // Given
@@ -214,6 +203,7 @@ class BinaryContentApiIntegrationTest {
   }
 
   @Test
+  @WithMockUser(roles = "USER")
   @DisplayName("존재하지 않는 바이너리 컨텐츠 다운로드 API 통합 테스트")
   void downloadBinaryContent_Failure_NotFound() throws Exception {
     // Given

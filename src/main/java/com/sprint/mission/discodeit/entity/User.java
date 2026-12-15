@@ -29,16 +29,15 @@ public class User extends BaseUpdatableEntity {
   @OneToOne(cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
   @JoinColumn(name = "profile_id", columnDefinition = "uuid")
   private BinaryContent profile;
-  @Enumerated(EnumType.STRING) // DB에 0,1,2 숫자가 아니라 "ADMIN" 같은 문자열로 저장
-  @Column(length = 20, nullable = false)
-  private Role role;
+  @Enumerated(EnumType.STRING)
+  @Column(nullable = false)
+  private Role role = Role.USER;
 
   public User(String username, String email, String password, BinaryContent profile) {
     this.username = username;
     this.email = email;
     this.password = password;
     this.profile = profile;
-    this.role = Role.USER;
   }
 
   public void update(String newUsername, String newEmail, String newPassword,
@@ -56,8 +55,9 @@ public class User extends BaseUpdatableEntity {
       this.profile = newProfile;
     }
   }
+
   public void updateRole(Role newRole) {
-    if (newRole != null && newRole != this.role) {
+    if (this.role != newRole) {
       this.role = newRole;
     }
   }

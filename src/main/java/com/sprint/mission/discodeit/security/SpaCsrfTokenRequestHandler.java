@@ -2,33 +2,47 @@ package com.sprint.mission.discodeit.security;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import org.springframework.security.web.csrf.XorCsrfTokenRequestAttributeHandler;
-import org.springframework.util.StringUtils;
+import java.util.function.Supplier;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.security.web.csrf.CsrfTokenRequestHandler;
-
-import java.util.function.Supplier;
+import org.springframework.security.web.csrf.XorCsrfTokenRequestAttributeHandler;
+import org.springframework.util.StringUtils;
 
 public class SpaCsrfTokenRequestHandler implements CsrfTokenRequestHandler {
 
-    private final CsrfTokenRequestHandler plain = new CsrfTokenRequestAttributeHandler();
-    private final CsrfTokenRequestHandler xor = new XorCsrfTokenRequestAttributeHandler();
+  private final CsrfTokenRequestHandler plain = new CsrfTokenRequestAttributeHandler();
+  private final CsrfTokenRequestHandler xor = new XorCsrfTokenRequestAttributeHandler();
 
-    @Override
-    public void handle(HttpServletRequest request, HttpServletResponse response, Supplier<CsrfToken> csrfToken) {
-        //응답 본문에 토큰을 담을 때는 BREACH 공격 방질르 위해 항상 XOR 방식 사용
-        this.xor.handle(request, response, csrfToken);
-        // 지연 로딩된 토큰을 꺼내서 쿠키에 기록되게 함
-        csrfToken.get();
-    }
+  @Override
+  public void handle(HttpServletRequest request, HttpServletResponse response,
+      Supplier<CsrfToken> csrfToken) {
+    /*
+     * Always use XorCsrfTokenRequestAttributeHandler to provide BREACH protection of
+     * the CsrfToken when it is rendered in the response body.
+     */
+    this.xor.handle(request, response, csrfToken);
+    /*
+     * Render the token value to a cookie by causing the deferred token to be loaded.
+     */
+    csrfToken.get();
+  }
 
-    @Override
-    public String resolveCsrfTokenValue(HttpServletRequest request, CsrfToken csrfToken) {
-        String headerValue = request.getHeader(csrfToken.getHeaderName());
-        //SPA가 헤더에 담아 보낸 원 토큰이면 plain,
-        //SSR 폼의 _csrf 파라미터면 xor 방식으로 검증
-        return (StringUtils.hasText(headerValue) ? this.plain : this.xor)
-                .resolveCsrfTokenValue(request, csrfToken);
-    }
+  @Override
+  public String resolveCsrfTokenValue(HttpServletRequest request, CsrfToken csrfToken) {
+    String headerValue = request.getHeader(csrfToken.getHeaderName());
+    /*
+     * If the request contains a request header, use CsrfTokenRequestAttributeHandler
+     * to resolve the CsrfToken. This applies when a single-page application includes
+     * the header value automatically, which was obtained via a cookie containing the
+     * raw CsrfToken.
+     *
+     * In all other cases (e.g. if the request contains a request parameter), use
+     * XorCsrfTokenRequestAttributeHandler to resolve the CsrfToken. This applies
+     * when a server-side rendered form includes the _csrf request parameter as a
+     * hidden input.
+     */
+    return (StringUtils.hasText(headerValue) ? this.plain : this.xor).resolveCsrfTokenValue(request,
+        csrfToken);
+  }
 }

@@ -11,20 +11,17 @@ import com.sprint.mission.discodeit.exception.user.UserNotFoundException;
 import com.sprint.mission.discodeit.mapper.UserMapper;
 import com.sprint.mission.discodeit.repository.BinaryContentRepository;
 import com.sprint.mission.discodeit.repository.UserRepository;
-import com.sprint.mission.discodeit.security.UserSessionManager;
 import com.sprint.mission.discodeit.service.UserService;
 import com.sprint.mission.discodeit.storage.BinaryContentStorage;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.List;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
 
 @Slf4j
 @RequiredArgsConstructor
@@ -36,7 +33,6 @@ public class BasicUserService implements UserService {
   private final BinaryContentRepository binaryContentRepository;
   private final BinaryContentStorage binaryContentStorage;
   private final PasswordEncoder passwordEncoder;
-  private final UserSessionManager userSessionManager;
 
   @Transactional
   @Override
@@ -66,7 +62,8 @@ public class BasicUserService implements UserService {
           return binaryContent;
         })
         .orElse(null);
-    String encodedPassword = passwordEncoder.encode(userCreateRequest.password());
+    String password = userCreateRequest.password();
+    String encodedPassword = passwordEncoder.encode(password);
 
     User user = new User(username, email, encodedPassword, nullableProfile);
 
@@ -90,16 +87,14 @@ public class BasicUserService implements UserService {
   @Override
   public List<UserDto> findAll() {
     log.debug("모든 사용자 조회 시작");
-    Set<UUID> onlineUserIds = userSessionManager.getOnlineUserIds();
     List<UserDto> userDtos = userRepository.findAllWithProfile()
         .stream()
-        .map(user -> userMapper.toDto(user, onlineUserIds.contains(user.getId())))
+        .map(userMapper::toDto)
         .toList();
     log.info("모든 사용자 조회 완료: 총 {}명", userDtos.size());
     return userDtos;
   }
 
-  // 본인만 수정할 수 있습니다.
   @PreAuthorize("principal.userDto.id == #userId")
   @Transactional
   @Override
@@ -116,16 +111,13 @@ public class BasicUserService implements UserService {
     String newUsername = userUpdateRequest.newUsername();
     String newEmail = userUpdateRequest.newEmail();
 
-    //값이 실제로 바뀔 때만 중복 검사 (자기 자신의 기존 값과 충돌하지 않도록)
-      if (newEmail != null && !newEmail.equals(user.getEmail())
-      && userRepository.existsByEmail(newEmail)) {
-          throw UserAlreadyExistsException.withEmail(newEmail);
-      }
+    if (userRepository.existsByEmail(newEmail)) {
+      throw UserAlreadyExistsException.withEmail(newEmail);
+    }
 
-      if (newUsername != null && !newUsername.equals(user.getUsername())
-              && userRepository.existsByUsername(newUsername)) {
-          throw UserAlreadyExistsException.withUsername(newUsername);
-      }
+    if (userRepository.existsByUsername(newUsername)) {
+      throw UserAlreadyExistsException.withUsername(newUsername);
+    }
 
     BinaryContent nullableProfile = optionalProfileCreateRequest
         .map(profileRequest -> {
@@ -142,15 +134,14 @@ public class BasicUserService implements UserService {
         .orElse(null);
 
     String newPassword = userUpdateRequest.newPassword();
-    // 비밀번호를 바꾸지 않으면 null이므로, 값이 있을 때만 인코딩합니다.
-    String encodedNewPassword = newPassword == null ? null : passwordEncoder.encode(newPassword);
-    user.update(newUsername, newEmail, encodedNewPassword, nullableProfile);
+    String encodedPassword = Optional.ofNullable(newPassword).map(passwordEncoder::encode)
+        .orElse(user.getPassword());
+    user.update(newUsername, newEmail, encodedPassword, nullableProfile);
 
     log.info("사용자 수정 완료: id={}", userId);
     return userMapper.toDto(user);
   }
 
-  // 본인만 삭제할 수 있습니다.
   @PreAuthorize("principal.userDto.id == #userId")
   @Transactional
   @Override

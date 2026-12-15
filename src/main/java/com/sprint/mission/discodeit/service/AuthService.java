@@ -1,10 +1,14 @@
 package com.sprint.mission.discodeit.service;
 
 import com.sprint.mission.discodeit.dto.data.UserDto;
-import com.sprint.mission.discodeit.dto.request.UserRoleUpdateRequest;
-
-import java.util.UUID;
+import com.sprint.mission.discodeit.dto.request.RoleUpdateRequest;
+import com.sprint.mission.discodeit.security.jwt.JwtInformation;
 
 public interface AuthService {
-    UserDto updateRole(UUID requesterId, UserRoleUpdateRequest request);
+
+  UserDto updateRole(RoleUpdateRequest request);
+
+  UserDto updateRoleInternal(RoleUpdateRequest request);
+
+  JwtInformation refreshToken(String refreshToken);
 }

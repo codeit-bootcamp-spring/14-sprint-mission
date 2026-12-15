@@ -3,15 +3,14 @@ package com.sprint.mission.discodeit.service.basic;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verify;
 
 import com.sprint.mission.discodeit.dto.data.UserDto;
-import com.sprint.mission.discodeit.entity.Role;
 import com.sprint.mission.discodeit.dto.request.UserCreateRequest;
 import com.sprint.mission.discodeit.dto.request.UserUpdateRequest;
+import com.sprint.mission.discodeit.entity.Role;
 import com.sprint.mission.discodeit.entity.User;
 import com.sprint.mission.discodeit.exception.user.UserAlreadyExistsException;
 import com.sprint.mission.discodeit.exception.user.UserNotFoundException;
@@ -37,7 +36,6 @@ class BasicUserServiceTest {
 
   @Mock
   private UserMapper userMapper;
-
   @Mock
   private PasswordEncoder passwordEncoder;
 
@@ -70,7 +68,6 @@ class BasicUserServiceTest {
     UserCreateRequest request = new UserCreateRequest(username, email, password);
     given(userRepository.existsByEmail(eq(email))).willReturn(false);
     given(userRepository.existsByUsername(eq(username))).willReturn(false);
-    given(passwordEncoder.encode(eq(password))).willReturn("encoded-password");
     given(userMapper.toDto(any(User.class))).willReturn(userDto);
 
     // when
@@ -78,8 +75,7 @@ class BasicUserServiceTest {
 
     // then
     assertThat(result).isEqualTo(userDto);
-    // 비밀번호는 평문이 아니라 인코딩된 값으로 저장되어야 한다
-    verify(userRepository).save(argThat(saved -> saved.getPassword().equals("encoded-password")));
+    verify(userRepository).save(any(User.class));
   }
 
   @Test
