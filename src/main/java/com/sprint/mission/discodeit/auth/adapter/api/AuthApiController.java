@@ -90,7 +90,7 @@ public class AuthApiController {
       throw new DiscodeitRuntimeException(ErrorCode.INVALID_JWT);
     }
 
-    cookieWriter.writeRefreshToken(request, response, newRefreshToken);
+    cookieWriter.writeRefreshToken(response, newRefreshToken);
 
     return ResponseEntity.ok(new JwtDto(userDto, newAccessToken));
 

@@ -2,7 +2,6 @@ spring:
   profiles:
     default: dev
 
-
   application:
     name: discodeit
 
@@ -19,10 +18,35 @@ spring:
       hibernate:
         format_sql: true
         globally_quoted_identifiers: true
-  # 바이너리 컨텐츠 저장
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include:
+          - health
+          - metrics
+          - prometheus
+
+  observations:
+    annotations:
+      enabled: true
+
 discodeit:
   jwt:
     secret: ${JWT_SECRET}
+    access-token-ttl: 15m
+    refresh-token-ttl: 7d
+    cookie-secure: false
+  async:
+    core-pool-size: ${ASYNC_CORE_POOL_SIZE:4}
+    max-pool-size: ${ASYNC_MAX_POOL_SIZE:8}
+    queue-capacity: ${ASYNC_QUEUE_CAPACITY:100}
+    await-termination: 30s
+  monitoring:
+    username: ${MONITORING_USERNAME}
+    password: ${MONITORING_PASSWORD}
+
   storage:
     type: local
     local:

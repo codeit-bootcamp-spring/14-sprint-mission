@@ -40,7 +40,7 @@ public class JwtCustomSuccessHandler implements AuthenticationSuccessHandler {
     String accessToken = jwtTokenProvider.issue(userId, TokenUse.ACCESS);
     String refreshToken = jwtTokenProvider.issue(userId, TokenUse.REFRESH);
     jwtRegistry.registerJwtInformation(new JwtInformation(userDto, accessToken, refreshToken));
-    cookieWriter.writeRefreshToken(request, response, refreshToken);
+    cookieWriter.writeRefreshToken(response, refreshToken);
 
     response.setStatus(HttpServletResponse.SC_OK);
     response.setContentType(MediaType.APPLICATION_JSON_VALUE);

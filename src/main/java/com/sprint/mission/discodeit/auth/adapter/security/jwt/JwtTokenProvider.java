@@ -7,6 +7,7 @@ import com.nimbusds.jose.crypto.MACSigner;
 import com.nimbusds.jose.crypto.MACVerifier;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
+import com.sprint.mission.discodeit.common.config.JwtProperties;
 import com.sprint.mission.discodeit.common.exception.DiscodeitRuntimeException;
 import com.sprint.mission.discodeit.common.exception.ErrorCode;
 import java.text.ParseException;
@@ -15,7 +16,6 @@ import java.time.Instant;
 import java.util.Base64;
 import java.util.Date;
 import java.util.UUID;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -27,9 +27,12 @@ public class JwtTokenProvider {
 
   private final MACSigner signer;
   private final MACVerifier verifier;
+  private final JwtProperties jwtProperties;
 
-  public JwtTokenProvider(@Value("${discodeit.jwt.secret}") String secret) throws JOSEException {
-    byte[] key = Base64.getDecoder().decode(secret);
+  public JwtTokenProvider(JwtProperties jwtProperties) throws JOSEException {
+    this.jwtProperties = jwtProperties;
+
+    byte[] key = Base64.getDecoder().decode(jwtProperties.secret());
     this.signer = new MACSigner(key);
     this.verifier = new MACVerifier(key);
   }
@@ -37,8 +40,8 @@ public class JwtTokenProvider {
   public String issue(UUID userId, TokenUse use) {
     Instant now = Instant.now();
     Duration ttl = switch (use) {
-      case ACCESS -> Duration.ofMinutes(15);
-      case REFRESH -> Duration.ofDays(7);
+      case ACCESS -> jwtProperties.accessTokenTtl();
+      case REFRESH -> jwtProperties.refreshTokenTtl();
     };
 
     JWTClaimsSet claims = new JWTClaimsSet.Builder()
