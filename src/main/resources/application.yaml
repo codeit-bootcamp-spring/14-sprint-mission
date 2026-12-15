@@ -28,6 +28,10 @@ logging:
     org.hibernate.orm.jdbc.bind: trace
 
 discodeit:
+  jwt:
+    secret: ${JWT_SECRET}
+    access-token-validity: 30m
+    refresh-token-validity: 7d
   admin:
     username: ${DISCODEIT_ADMIN_USERNAME:admin}
     email: ${DISCODEIT_ADMIN_EMAIL:admin@discodeit.com}
@@ -55,7 +59,7 @@ management:
 info:
   app:
     name: Discodeit
-    version: 2.0-M9
+    version: 2.1-M10
     java-version: 17
     spring-boot-version: 3.4.0
   config:

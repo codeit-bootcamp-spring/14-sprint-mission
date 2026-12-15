@@ -3,17 +3,17 @@ package com.sprint.mission.discodeit.service.basic;
 import com.sprint.mission.discodeit.dto.auth.UserRoleUpdateRequest;
 import com.sprint.mission.discodeit.dto.user.UserDto;
 import com.sprint.mission.discodeit.entity.User;
+import com.sprint.mission.discodeit.exception.auth.InvalidRefreshTokenException;
 import com.sprint.mission.discodeit.exception.user.UserNotFoundException;
 import com.sprint.mission.discodeit.mapper.UserMapper;
 import com.sprint.mission.discodeit.repository.UserRepository;
-import com.sprint.mission.discodeit.security.DiscodeitUserDetails;
+import com.sprint.mission.discodeit.security.JwtInformation;
+import com.sprint.mission.discodeit.security.JwtRegistry;
+import com.sprint.mission.discodeit.security.JwtTokenProvider;
 import com.sprint.mission.discodeit.service.AuthService;
-import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.core.session.SessionInformation;
-import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,7 +24,8 @@ public class BasicAuthService implements AuthService {
 
     private final UserRepository userRepository;
     private final UserMapper userMapper;
-    private final SessionRegistry sessionRegistry;
+    private final JwtTokenProvider jwtTokenProvider;
+    private final JwtRegistry jwtRegistry;
 
     @PreAuthorize("hasRole('ADMIN')")
     @Transactional
@@ -33,16 +34,26 @@ public class BasicAuthService implements AuthService {
         User user = userRepository.findById(request.userId())
             .orElseThrow(() -> new UserNotFoundException(request.userId()));
         user.updateRole(request.newRole());
-        expireSessions(user.getId());
+        jwtRegistry.invalidateJwtInformationByUserId(user.getId());
         log.info("권한 수정 완료: userId={}, role={}", user.getId(), user.getRole());
         return userMapper.toDto(user);
     }
 
-    private void expireSessions(UUID userId) {
-        sessionRegistry.getAllPrincipals().stream()
-            .filter(principal -> principal instanceof DiscodeitUserDetails userDetails
-                && userDetails.getUserDto().id().equals(userId))
-            .flatMap(principal -> sessionRegistry.getAllSessions(principal, false).stream())
-            .forEach(SessionInformation::expireNow);
+    @Transactional(readOnly = true)
+    @Override
+    public JwtInformation refresh(String refreshToken) {
+        if (refreshToken == null || !jwtTokenProvider.isValidRefreshToken(refreshToken)
+            || !jwtRegistry.hasActiveJwtInformationByRefreshToken(refreshToken)) {
+            throw new InvalidRefreshTokenException();
+        }
+        UserDto userDto = userRepository.findById(jwtTokenProvider.getUserId(refreshToken))
+            .map(userMapper::toDto)
+            .orElseThrow(InvalidRefreshTokenException::new);
+        JwtInformation jwtInformation = new JwtInformation(
+            userDto,
+            jwtTokenProvider.createAccessToken(userDto.id()),
+            jwtTokenProvider.createRefreshToken(userDto.id()));
+        jwtRegistry.rotateJwtInformation(refreshToken, jwtInformation);
+        return jwtInformation;
     }
 }

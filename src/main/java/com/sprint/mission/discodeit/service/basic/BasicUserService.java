@@ -6,7 +6,6 @@ import com.sprint.mission.discodeit.dto.user.UserDto;
 import com.sprint.mission.discodeit.dto.user.UserUpdateRequest;
 import com.sprint.mission.discodeit.entity.BinaryContent;
 import com.sprint.mission.discodeit.entity.User;
-import com.sprint.mission.discodeit.entity.UserStatus;
 import com.sprint.mission.discodeit.exception.user.UserAlreadyExistsException;
 import com.sprint.mission.discodeit.exception.user.UserNotFoundException;
 import com.sprint.mission.discodeit.mapper.UserMapper;
@@ -14,7 +13,6 @@ import com.sprint.mission.discodeit.repository.BinaryContentRepository;
 import com.sprint.mission.discodeit.repository.UserRepository;
 import com.sprint.mission.discodeit.service.UserService;
 import com.sprint.mission.discodeit.storage.BinaryContentStorage;
-import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -45,7 +43,6 @@ public class BasicUserService implements UserService {
         BinaryContent profile = saveProfile(profileRequest);
         String encodedPassword = passwordEncoder.encode(request.password());
         User user = new User(request.username(), request.email(), encodedPassword, profile);
-        new UserStatus(user, Instant.now());
 
         userRepository.save(user);
         log.info("사용자 생성 완료: userId={}, username={}", user.getId(), user.getUsername());
