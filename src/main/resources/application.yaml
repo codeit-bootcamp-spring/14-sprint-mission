@@ -39,7 +39,10 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info,metrics,loggers
+        include: health
+  observations:
+    annotations:
+      enabled: true
 
 info:
   name: Discodeit

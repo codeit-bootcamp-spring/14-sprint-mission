@@ -7,6 +7,7 @@ import com.sprint.mission.discodeit.dto.message.MessageResponseDto;
 import com.sprint.mission.discodeit.dto.message.MessageUpdateRequestDto;
 import com.sprint.mission.discodeit.service.IService.MessageService;
 import com.sprint.mission.discodeit.util.BinaryContentMapper;
+import io.micrometer.core.annotation.Timed;
 import jakarta.validation.Valid;
 import java.io.IOException;
 import java.util.List;
@@ -38,6 +39,7 @@ public class MessageController {
     private final MessageService messageService;
     private final BinaryContentMapper binaryContentMapper;
 
+    @Timed("message.create.async")
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<MessageResponseDto> create(
         @Valid @RequestPart("messageCreateRequest") MessageCreateRequestDto request,
