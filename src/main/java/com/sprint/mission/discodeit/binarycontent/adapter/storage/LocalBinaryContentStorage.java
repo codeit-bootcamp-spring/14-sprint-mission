@@ -2,6 +2,8 @@ package com.sprint.mission.discodeit.binarycontent.adapter.storage;
 
 import com.sprint.mission.discodeit.binarycontent.application.dto.BinaryContentDto;
 import com.sprint.mission.discodeit.binarycontent.application.required.BinaryContentStorage;
+import com.sprint.mission.discodeit.common.exception.DiscodeitRuntimeException;
+import com.sprint.mission.discodeit.common.exception.ErrorCode;
 import jakarta.annotation.PostConstruct;
 import java.io.IOException;
 import java.io.InputStream;
@@ -54,6 +56,9 @@ public class LocalBinaryContentStorage implements BinaryContentStorage {
   public UUID put(UUID id, byte[] bytes) {
     Path path = resolvePath(id);
     try {
+      log.info("파일 업로드 시작 id={}", id);
+
+      Thread.sleep(3000);
       Files.write(
           path,
           bytes,
@@ -61,7 +66,11 @@ public class LocalBinaryContentStorage implements BinaryContentStorage {
           StandardOpenOption.TRUNCATE_EXISTING,
           StandardOpenOption.WRITE
       );
+      log.info("파일 업로드 완료 id={}", id);
       return id;
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new DiscodeitRuntimeException(ErrorCode.INTERNAL_ERROR);
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     }

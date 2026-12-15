@@ -27,6 +27,7 @@ public class BinaryContentEventListener {
   }
 
   @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+//  @Async("eventTaskExecutor")
   public void onCreated(BinaryContentCreatedEvent event) {
 
     try {

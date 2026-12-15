@@ -7,6 +7,7 @@ import com.sprint.mission.discodeit.notification.application.provided.command.No
 import com.sprint.mission.discodeit.user.application.dto.RoleUpdatedEvent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionalEventListener;
 
@@ -18,6 +19,7 @@ public class NotificationRequiredEventListener {
   private final NotificationRegister notificationRegister;
 
   @TransactionalEventListener
+  @Async("eventTaskExecutor")
   public void on(MessageCreatedEvent event) {
     MessageCreated messageCreated = MessageCreated.to(event.channelId(), event.authorId(),
         event.authorName(), event.channelName(),
@@ -26,6 +28,7 @@ public class NotificationRequiredEventListener {
   }
 
   @TransactionalEventListener
+  @Async("eventTaskExecutor")
   public void on(RoleUpdatedEvent event) {
     RoleChanged roleChanged = RoleChanged.to(event.userId(), event.previousrole(),
         event.newRole());
