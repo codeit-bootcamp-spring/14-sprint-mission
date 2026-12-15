@@ -9,6 +9,8 @@ import com.sprint.mission.discodeit.service.IService.NotificationService;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,6 +23,7 @@ public class BasicNotificationService implements NotificationService {
 
     @Override
     @Transactional(readOnly = true)
+    @Cacheable(value = "userNotifications", key = "#receiverId")
     public List<NotificationDto> findAllByReceiverId(UUID receiverId) {
         return notificationRepository.findAllByReceiverIdOrderByCreatedAtDesc(receiverId).stream()
             .map(NotificationDto::from)
@@ -28,6 +31,7 @@ public class BasicNotificationService implements NotificationService {
     }
 
     @Override
+    @CacheEvict(value = "userNotifications", key = "#requesterId")
     public void delete(UUID notificationId, UUID requesterId) {
         Notification notification = notificationRepository.findById(notificationId)
             .orElseThrow(() -> new NotificationNotFoundException(notificationId));

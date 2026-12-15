@@ -8,6 +8,8 @@ import com.sprint.mission.discodeit.repository.ReadStatusRepository;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.Cache;
+import org.springframework.cache.CacheManager;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
@@ -21,6 +23,7 @@ public class NotificationRequiredEventListener {
 
     private final ReadStatusRepository readStatusRepository;
     private final NotificationRepository notificationRepository;
+    private final CacheManager cacheManager;
 
     @Async
     @TransactionalEventListener
@@ -39,7 +42,14 @@ public class NotificationRequiredEventListener {
             .toList();
 
         notificationRepository.saveAll(notifications);
+
+        // 알림 받은 사람들 캐시만 무효화 (여러 명)
+        Cache cache = cacheManager.getCache("userNotifications");
+        if (cache != null) {
+            notifications.forEach(n -> cache.evict(n.getReceiverId()));
+        }
     }
+
     @Async
     @TransactionalEventListener
     @Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -48,5 +58,11 @@ public class NotificationRequiredEventListener {
             event.userId(),
             "권한이 변경되었습니다.",
             event.oldRole() + " -> " + event.newRole()));
+
+        // 권한 바뀐 당사자 캐시만 무효화 (한 명)
+        Cache cache = cacheManager.getCache("userNotifications");
+        if (cache != null) {
+            cache.evict(event.userId());
+        }
     }
 }

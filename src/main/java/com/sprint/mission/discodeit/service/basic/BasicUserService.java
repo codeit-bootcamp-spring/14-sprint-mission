@@ -25,6 +25,8 @@ import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -46,6 +48,7 @@ public class BasicUserService implements UserService {
     private final ApplicationEventPublisher eventPublisher;
 
     @Override
+    @CacheEvict(value = "users", allEntries = true)
     public UserResponseDto create(UserCreateRequestDto userRequest, BinaryContentCreateRequestDto profileRequest) {
         log.debug("유저 생성 요청: email={}, username={}", userRequest.email(), userRequest.username());
         if (userRepository.existsByEmail(userRequest.email())) {
@@ -85,6 +88,7 @@ public class BasicUserService implements UserService {
     }
 
     @Override
+    @CacheEvict(value = "users", allEntries = true)
     public UserResponseDto update(UUID id, UserUpdateRequestDto requestDto, BinaryContentCreateRequestDto profileRequest) {
         log.debug("유저 수정 요청: userId={}", id);
 
@@ -117,6 +121,7 @@ public class BasicUserService implements UserService {
     }
 
     @Override
+    @CacheEvict(value = "users", allEntries = true)
     public void delete(UUID id) {
         log.debug("유저 삭제 요청: id={}", id);
         User user = userRepository.findById(id)
@@ -139,6 +144,7 @@ public class BasicUserService implements UserService {
 
     @Override
     @Transactional(readOnly = true)
+    @Cacheable("users")
     public List<UserResponseDto> readAll() {
         return userRepository.findAll().stream()
             .map(this::toResponse)
@@ -147,6 +153,7 @@ public class BasicUserService implements UserService {
 
     @Override
     @PreAuthorize("hasRole('ADMIN')")
+    @CacheEvict(value = "users", allEntries = true)
     public UserResponseDto updateRole(UUID requesterId, UUID targetUserId, Role newRole) {
         User user = userRepository.findById(targetUserId)
             .orElseThrow(() -> new UserNotFoundException(targetUserId));

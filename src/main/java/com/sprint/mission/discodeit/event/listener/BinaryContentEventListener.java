@@ -13,6 +13,8 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
+import org.springframework.cache.Cache;
+import org.springframework.cache.CacheManager;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
@@ -27,6 +29,7 @@ public class BinaryContentEventListener {
     private final IBinaryContentService binaryContentService;
     private final UserRepository userRepository;
     private final NotificationRepository notificationRepository;
+    private final CacheManager cacheManager;
 
     @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
@@ -44,6 +47,7 @@ public class BinaryContentEventListener {
 
     private void notifyAdmins(UUID binaryContentId, Exception e) {
         String content = """
+            Task: S3 바이너리 업로드
             RequestId: %s
             BinaryContentId: %s
             Error: %s""".formatted(MDC.get("requestId"), binaryContentId, e.getMessage());
@@ -52,5 +56,11 @@ public class BinaryContentEventListener {
             .map(admin -> new Notification(admin.getId(), "바이너리 업로드 실패", content))
             .toList();
         notificationRepository.saveAll(notifications);
+
+        // 알림 받은 관리자들의 알림 목록 캐시 무효화
+        Cache cache = cacheManager.getCache("userNotifications");
+        if (cache != null) {
+            notifications.forEach(n -> cache.evict(n.getReceiverId()));
+        }
     }
 }
