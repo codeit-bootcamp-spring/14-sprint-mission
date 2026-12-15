@@ -44,16 +44,23 @@ CREATE TABLE IF NOT EXISTS user_statuses (
 
 
 CREATE TABLE IF NOT EXISTS read_statuses (
-                               id           UUID PRIMARY KEY,
-                               created_at   TIMESTAMPTZ NOT NULL,
-                               updated_at   TIMESTAMPTZ,
-                               user_id      UUID NOT NULL
-                                   REFERENCES users(id) ON DELETE CASCADE,
-                               channel_id   UUID NOT NULL
-                                   REFERENCES channels(id) ON DELETE CASCADE,
-                               last_read_at TIMESTAMPTZ NOT NULL,
-                               UNIQUE (user_id, channel_id)
-);
+                                             id                   UUID PRIMARY KEY,
+                                             created_at           TIMESTAMPTZ NOT NULL,
+                                             updated_at           TIMESTAMPTZ,
+                                             user_id              UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                                             channel_id           UUID NOT NULL REFERENCES channels(id) ON DELETE CASCADE,
+                                             last_read_at         TIMESTAMPTZ NOT NULL,
+                                             notification_enabled BOOLEAN NOT NULL,
+                                             UNIQUE (user_id, channel_id)
+    );
+
+CREATE TABLE IF NOT EXISTS notifications (
+                                             id          UUID PRIMARY KEY,
+                                             created_at  TIMESTAMPTZ NOT NULL,
+                                             receiver_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                                             title       VARCHAR(255) NOT NULL,
+                                             content     TEXT NOT NULL
+    );
 
 
 CREATE TABLE IF NOT EXISTS messages (

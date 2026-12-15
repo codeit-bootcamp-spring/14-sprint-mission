@@ -10,6 +10,7 @@ import com.sprint.mission.discodeit.entity.Role;
 import com.sprint.mission.discodeit.entity.User;
 import com.sprint.mission.discodeit.entity.UserStatus;
 import com.sprint.mission.discodeit.event.BinaryContentCreatedEvent;
+import com.sprint.mission.discodeit.event.RoleUpdatedEvent;
 import com.sprint.mission.discodeit.exception.user.UserAlreadyExistException;
 import com.sprint.mission.discodeit.exception.user.UserNotFoundException;
 import com.sprint.mission.discodeit.exception.userstatus.UserStatusNotFoundException;
@@ -160,6 +161,7 @@ public class BasicUserService implements UserService {
         log.info("[ROLE_CHANGE] requesterId={}, targetUserId={}, {} -> {}",
             requesterId, targetUserId, oldRole, newRole);
         jwtRegistry.invalidateJwtInformationByUserId(targetUserId);
+        eventPublisher.publishEvent(new RoleUpdatedEvent(targetUserId, oldRole, newRole));
 
         return toResponse(user);
     }
