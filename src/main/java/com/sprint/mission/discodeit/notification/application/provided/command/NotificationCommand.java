@@ -18,4 +18,6 @@ public interface NotificationCommand {
 
   void delete(UUID notificationId);
 
+  void deleteAllByReceiverId(UUID receiverId);
+
 }

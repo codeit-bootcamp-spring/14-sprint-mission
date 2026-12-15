@@ -41,5 +41,10 @@ public class NotificationCommandService implements NotificationCommand {
     notificationRepository.delete(notificationId);
   }
 
+  @Override
+  public void deleteAllByReceiverId(UUID receiverId) {
+    notificationRepository.deleteAllByReceiverId(receiverId);
+  }
+
 
 }

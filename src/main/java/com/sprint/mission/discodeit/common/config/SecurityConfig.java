@@ -66,11 +66,20 @@ public class SecurityConfig {
     );
 
     http.authorizeHttpRequests(auth ->
-            auth.requestMatchers(HttpMethod.GET, "/api/auth/csrf-token").permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/users", "/api/auth/login", "/api/auth/logout",
+            auth.requestMatchers(HttpMethod.GET,
+                    "/api/auth/csrf-token")
+                .permitAll()
+                .requestMatchers(HttpMethod.POST,
+                    "/api/users",
+                    "/api/auth/login",
+                    "/api/auth/logout",
                     "/api/auth/refresh")
                 .permitAll()
-                .requestMatchers("/api/**").authenticated().anyRequest().permitAll())
+                .requestMatchers("/actuator/**")
+                .hasRole("ADMIN")
+                .requestMatchers("/api/**")
+                .authenticated()
+                .anyRequest().denyAll())
         .exceptionHandling(e -> e.defaultAuthenticationEntryPointFor(
             new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED),
             PathPatternRequestMatcher.withDefaults().matcher("/api/**")));

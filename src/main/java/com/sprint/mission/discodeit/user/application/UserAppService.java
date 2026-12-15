@@ -1,10 +1,12 @@
 package com.sprint.mission.discodeit.user.application;
 
+import com.sprint.mission.discodeit.auth.application.provided.JwtRegistry;
 import com.sprint.mission.discodeit.binarycontent.application.dto.BinaryContentCreateRequest;
 import com.sprint.mission.discodeit.binarycontent.application.provided.command.BinaryContentRegister;
 import com.sprint.mission.discodeit.binarycontent.domain.BinaryContent;
 import com.sprint.mission.discodeit.common.DeletionEvent;
 import com.sprint.mission.discodeit.message.application.provided.command.MessageCommand;
+import com.sprint.mission.discodeit.notification.application.provided.command.NotificationCommand;
 import com.sprint.mission.discodeit.readstatus.application.provided.command.ReadStatusCommand;
 import com.sprint.mission.discodeit.user.application.dto.RoleUpdatedEvent;
 import com.sprint.mission.discodeit.user.application.dto.UserDto;
@@ -50,6 +52,8 @@ public class UserAppService implements UserRegister, UserModifier, UserRemover, 
   private final UserStatusMapper userStatusMapper;
   private final BinaryContentRegister binaryContentRegister;
   private final ApplicationEventPublisher eventPublisher;
+  private final NotificationCommand notificationCommand;
+  private final JwtRegistry jwtRegistry;
 
 
   @Override
@@ -57,8 +61,9 @@ public class UserAppService implements UserRegister, UserModifier, UserRemover, 
     BinaryContent savedProfile = registerProfile(command.profile());
     User user = userCommand.create(command.username(), command.email(), command.password(),
         savedProfile);
+    boolean online = jwtRegistry.hasActiveJwtInformationByUserId(user.getId());
     log.info("유저 생성 완료: user={}", user);
-    return userMapper.toDto(user);
+    return userMapper.toDto(user, online);
   }
 
 
@@ -74,7 +79,8 @@ public class UserAppService implements UserRegister, UserModifier, UserRemover, 
     User updatedUser = userCommand.update(user, command.newUsername(), command.newEmail(),
         password,
         savedProfile);
-    return userMapper.toDto(updatedUser);
+    boolean online = jwtRegistry.hasActiveJwtInformationByUserId(updatedUser.getId());
+    return userMapper.toDto(updatedUser, online);
   }
 
   @PreAuthorize("principal.userId == #userId")
@@ -82,6 +88,7 @@ public class UserAppService implements UserRegister, UserModifier, UserRemover, 
   public void delete(UUID userId) {
     User user = entityFinder.getEntityById(userId);
     readStatusCommand.deleteAllByUserId(userId);
+    notificationCommand.deleteAllByReceiverId(userId);
     messageCommand.clearAuthorByUserId(userId);
     deleteProfile(user);
     userCommand.delete(user);
@@ -104,8 +111,9 @@ public class UserAppService implements UserRegister, UserModifier, UserRemover, 
           user.getRole());
       eventPublisher.publishEvent(RoleUpdatedEvent.to(userId, previousRole, user.getRole()));
     }
+    boolean online = jwtRegistry.hasActiveJwtInformationByUserId(user.getId());
 
-    return userMapper.toDto(user);
+    return userMapper.toDto(user, online);
   }
 
   private void deleteProfile(User user) {

@@ -23,6 +23,9 @@ spring:
 discodeit:
   jwt:
     secret: ${JWT_SECRET}
+    access-token-ttl: 15m
+    refresh-token-ttl: 7d
+    cookie-secure: false
   storage:
     type: local
     local:
