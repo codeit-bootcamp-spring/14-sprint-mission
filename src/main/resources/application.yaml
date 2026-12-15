@@ -11,13 +11,10 @@ discodeit:
 
 spring:
   cache:
-    type: caffeine
+    type: redis
+    redis:
+      enable-statistics: true
     cache-names: [users, channels, notifications]
-    caffeine:
-      spec: >-
-        maximumSize=100,
-        expireAfterAccess=600s,
-        recordStats
   datasource:
     driver-class-name: org.postgresql.Driver
   jpa:
@@ -39,6 +36,10 @@ spring:
       auto-offset-reset: earliest
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
 
 logging:
   level:
