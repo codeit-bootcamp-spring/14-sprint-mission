@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.sprint.mission.discodeit.storage.BinaryContentStorage;
 import tools.jackson.databind.ObjectMapper;
 import com.sprint.mission.discodeit.dto.data.BinaryContentDto;
 import com.sprint.mission.discodeit.dto.data.MessageDto;
@@ -60,6 +61,9 @@ class BinaryContentApiIntegrationTest {
 
   @Autowired
   private MessageService messageService;
+
+  @Autowired
+  private BinaryContentStorage binaryContentStorage;
 
   @Test
   @WithMockUser(roles = "CHANNEL_MANAGER")
@@ -192,6 +196,10 @@ class BinaryContentApiIntegrationTest {
 
     BinaryContentDto binaryContent = binaryContentService.create(createRequest);
     UUID binaryContentId = binaryContent.id();
+
+    // 실제 파일 업로드는 AFTER_COMMIT 리스너가 수행하지만,
+    // 이 테스트는 @Transactional(롤백)이라 커밋이 일어나지 않으므로 저장소에 직접 저장한다.
+    binaryContentStorage.put(binaryContentId, fileContent.getBytes());
 
     // When & Then
     mockMvc.perform(get("/api/binaryContents/{binaryContentId}/download", binaryContentId))

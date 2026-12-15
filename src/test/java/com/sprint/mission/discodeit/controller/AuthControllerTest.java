@@ -54,7 +54,7 @@ class AuthControllerTest {
     // When & Then
     mockMvc.perform(get("/api/auth/me")
             .with(csrf()))
-        .andExpect(status().isForbidden());
+        .andExpect(status().isUnauthorized());
   }
 
   @Test
@@ -100,7 +100,7 @@ class AuthControllerTest {
             .with(csrf())
             .contentType(MediaType.APPLICATION_JSON)
             .content(objectMapper.writeValueAsString(request)))
-        .andExpect(status().isForbidden());
+        .andExpect(status().isUnauthorized());
   }
 
 
