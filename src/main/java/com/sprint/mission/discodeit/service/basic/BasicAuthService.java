@@ -11,6 +11,7 @@ import com.sprint.mission.discodeit.repository.UserStatusRepository;
 import com.sprint.mission.discodeit.security.jwt.JwtInformation;
 import com.sprint.mission.discodeit.security.jwt.JwtRegistry;
 import com.sprint.mission.discodeit.security.jwt.JwtTokenProvider;
+import com.sprint.mission.discodeit.security.jwt.TokenValidation;
 import com.sprint.mission.discodeit.service.IService.AuthService;
 
 import java.util.UUID;
@@ -31,15 +32,13 @@ public class BasicAuthService implements AuthService {
     @Transactional(readOnly = true)
     public TokenRefreshResult refresh(String refreshToken) {
 
-        if (refreshToken == null
-            || !jwtTokenProvider.validateToken(refreshToken)
-            || !jwtTokenProvider.isRefreshToken(refreshToken)
-            || !jwtRegistry.hasActiveJwtInformationByRefreshToken(refreshToken)) {
+        TokenValidation result = refreshToken == null ? null : jwtTokenProvider.validateToken(refreshToken);
+        if (result == null || !result.isValid() || !result.isRefreshToken()) {
             throw new InvalidRefreshTokenException();   // → 401
         }
 
 
-        UUID userId = jwtTokenProvider.getUserId(refreshToken);
+        UUID userId = result.userId();
         User user = userRepository.findById(userId)
             .orElseThrow(InvalidRefreshTokenException::new);
 
@@ -47,9 +46,12 @@ public class BasicAuthService implements AuthService {
         String newAccessToken = jwtTokenProvider.generateAccessToken(
             user.getId(), user.getUsername(), user.getRole());
         String newRefreshToken = jwtTokenProvider.generateRefreshToken(user.getId());
-        jwtRegistry.rotateJwtInformation(
+        boolean rotated = jwtRegistry.rotateJwtInformation(
             refreshToken,
             new JwtInformation(user.getId(), newAccessToken, newRefreshToken));
+        if (!rotated) {
+            throw new InvalidRefreshTokenException();
+        }
 
         boolean online = jwtRegistry.hasActiveJwtInformationByUserId(user.getId());
         UserResponseDto userDto = UserResponseDto.from(user, online);

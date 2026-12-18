@@ -25,6 +25,8 @@ import java.util.Objects;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,6 +43,7 @@ public class BasicChannelService  implements ChannelService {
 
     @Override
     @PreAuthorize("hasRole('CHANNEL_MANAGER')")
+    @CacheEvict(value = "userChannels", allEntries = true)
     public ChannelResponseDto createPublic(PublicChannelCreateRequestDto request) {
         log.debug("public 채널 생성 요청: name={}", request.name());
         Channel channel = request.toEntity();
@@ -50,6 +53,7 @@ public class BasicChannelService  implements ChannelService {
     }
 
     @Override
+    @CacheEvict(value = "userChannels", allEntries = true)
     public ChannelResponseDto createPrivate(PrivateChannelCreateRequestDto request) {
         log.debug("private 채널 생성 요청: participantCount={}", request.participantIds().size());
 
@@ -92,6 +96,7 @@ public class BasicChannelService  implements ChannelService {
 
     @Override
     @PreAuthorize("hasRole('CHANNEL_MANAGER')")
+    @CacheEvict(value = "userChannels", allEntries = true)
     public ChannelResponseDto update(UUID id, ChannelUpdateRequestDto updateRequest) {
         log.debug("채널 수정 요청: channelId={}", id);
 
@@ -119,6 +124,7 @@ public class BasicChannelService  implements ChannelService {
 
     @Override
     @PreAuthorize("hasRole('CHANNEL_MANAGER')")
+    @CacheEvict(value = "userChannels", allEntries = true)
     public void delete(UUID id) {
         log.debug("채널 삭제 요청: channelId={}", id);
 
@@ -134,6 +140,7 @@ public class BasicChannelService  implements ChannelService {
 
     @Override
     @Transactional(readOnly = true)
+    @Cacheable(value = "userChannels", key = "#userId")
     public List<ChannelResponseDto> findAllByUserId(UUID userId) {
         List<UUID> privateChannelIds = readStatusRepository.findAllByUser_Id(userId)
             .stream()

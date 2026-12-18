@@ -74,7 +74,9 @@ public class ReadStatusService implements IReadStatusService {
             .orElseThrow(() -> new ReadStatusNotFoundException(id));
 
         readStatus.update(request.newLastReadAt());
-        // save() 불필요 - 변경 감지로 자동 반영
+        if (request.newNotificationEnabled() != null) {
+            readStatus.updateNotificationEnabled(request.newNotificationEnabled());
+        }
 
         return ReadStatusResponseDto.from(readStatus);
     }

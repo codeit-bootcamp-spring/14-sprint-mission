@@ -20,6 +20,14 @@ spring:
   sql:
     init:
       mode: always
+  cache:
+    type: caffeine
+    cache-names: users, userChannels, userNotifications
+    caffeine:
+      spec: >
+        maximumSize=100,
+        expireAfterAccess=600s,
+        recordStats
 
 discodeit:
   storage:
@@ -30,6 +38,11 @@ discodeit:
     username: ${DISCODEIT_ADMIN_USERNAME}
     email: ${DISCODEIT_ADMIN_EMAIL}
     password: ${DISCODEIT_ADMIN_PASSWORD}
+  s3:
+    access-key: ${AWS_S3_ACCESS_KEY:}
+    secret-key: ${AWS_S3_SECRET_KEY:}
+    region: ${AWS_S3_REGION:ap-northeast-2}
+    bucket: ${AWS_S3_BUCKET:}
 
 logging:
   level:
@@ -39,7 +52,10 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info,metrics,loggers
+        include: health
+  observations:
+    annotations:
+      enabled: true
 
 info:
   name: Discodeit

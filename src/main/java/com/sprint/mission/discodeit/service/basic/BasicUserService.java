@@ -9,6 +9,8 @@ import com.sprint.mission.discodeit.entity.BinaryContent;
 import com.sprint.mission.discodeit.entity.Role;
 import com.sprint.mission.discodeit.entity.User;
 import com.sprint.mission.discodeit.entity.UserStatus;
+import com.sprint.mission.discodeit.event.BinaryContentCreatedEvent;
+import com.sprint.mission.discodeit.event.RoleUpdatedEvent;
 import com.sprint.mission.discodeit.exception.user.UserAlreadyExistException;
 import com.sprint.mission.discodeit.exception.user.UserNotFoundException;
 import com.sprint.mission.discodeit.exception.userstatus.UserStatusNotFoundException;
@@ -23,6 +25,9 @@ import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -40,8 +45,10 @@ public class BasicUserService implements UserService {
     private final UserStatusRepository userStatusRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtRegistry jwtRegistry;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Override
+    @CacheEvict(value = "users", allEntries = true)
     public UserResponseDto create(UserCreateRequestDto userRequest, BinaryContentCreateRequestDto profileRequest) {
         log.debug("유저 생성 요청: email={}, username={}", userRequest.email(), userRequest.username());
         if (userRepository.existsByEmail(userRequest.email())) {
@@ -57,7 +64,8 @@ public class BasicUserService implements UserService {
         if (profileRequest != null) {
             profile = profileRequest.toEntity();
             binaryContentRepository.save(profile);
-            binaryContentStorage.put(profile.getId(), profileRequest.bytes());
+            // 파일 저장은 커밋 후 리스너가 처리
+            eventPublisher.publishEvent(new BinaryContentCreatedEvent(profile.getId(), profileRequest.bytes()));
         }
 
         String encodedPassword = passwordEncoder.encode(userRequest.password());
@@ -67,9 +75,8 @@ public class BasicUserService implements UserService {
         UserStatus userStatus = new UserStatus(user, Instant.now());
         userStatusRepository.save(userStatus);
 
-        boolean online = userStatus.isOnline();
         log.info("유저 생성 완료: userId={}, email={}", user.getId(), user.getEmail());
-        return UserResponseDto.from(user, online);
+        return toResponse(user);
     }
 
     @Override
@@ -77,15 +84,11 @@ public class BasicUserService implements UserService {
     public UserResponseDto read(UUID id) {
         User user = userRepository.findById(id)
             .orElseThrow(() -> new UserNotFoundException(id));
-
-        UserStatus userStatus = userStatusRepository.findByUser_Id(id)
-            .orElseThrow(() -> UserStatusNotFoundException.byUserId(user.getId()));
-
-        boolean online = userStatus.isOnline();
-        return UserResponseDto.from(user, online);
+        return toResponse(user);
     }
 
     @Override
+    @CacheEvict(value = "users", allEntries = true)
     public UserResponseDto update(UUID id, UserUpdateRequestDto requestDto, BinaryContentCreateRequestDto profileRequest) {
         log.debug("유저 수정 요청: userId={}", id);
 
@@ -103,23 +106,22 @@ public class BasicUserService implements UserService {
             BinaryContent profile = profileRequest.toEntity();
             binaryContentRepository.save(profile);
             user.updateProfile(profile);
+            // 새 프로필 파일 저장 (기존엔 누락돼 있었음)
+            eventPublisher.publishEvent(new BinaryContentCreatedEvent(profile.getId(), profileRequest.bytes()));
 
             if (oldProfile != null) {
-                binaryContentStorage.delete(oldProfile.getId()); // 실제 파일 삭제
-                binaryContentRepository.delete(oldProfile);      // DB 레코드도 삭제
+                binaryContentStorage.delete(oldProfile.getId());
+                binaryContentRepository.delete(oldProfile);
                 log.debug("기존 프로필 이미지 삭제: binaryContentId={}", oldProfile.getId());
             }
         }
 
-        UserStatus userStatus = userStatusRepository.findByUser_Id(id)
-            .orElseThrow(() -> UserStatusNotFoundException.byUserId(user.getId()));
-
-        boolean online = userStatus.isOnline();
         log.info("유저 수정 완료: userId={}", user.getId());
-        return UserResponseDto.from(user, online);
+        return toResponse(user);
     }
 
     @Override
+    @CacheEvict(value = "users", allEntries = true)
     public void delete(UUID id) {
         log.debug("유저 삭제 요청: id={}", id);
         User user = userRepository.findById(id)
@@ -127,33 +129,31 @@ public class BasicUserService implements UserService {
                 log.warn("존재하지 않는 유저 삭제 시도 : userId={}", id);
                 return new UserNotFoundException(id);
             });
-        BinaryContent profile = user.getProfile(); // 유저 삭제 전에 미리 참조 잡아둠
+        BinaryContent profile = user.getProfile();
 
-        userRepository.deleteById(id);   // FK 참조 끊기(유저 먼저 삭제)
+        userRepository.deleteById(id);
 
         if (profile != null) {
             binaryContentStorage.delete(profile.getId());
             binaryContentRepository.delete(profile);
         }
-        log.info("유저 삭제 성공: userId={}", id);
 
+        jwtRegistry.invalidateJwtInformationByUserId(id);
+        log.info("유저 삭제 성공: userId={}", id);
     }
 
     @Override
     @Transactional(readOnly = true)
+    @Cacheable("users")
     public List<UserResponseDto> readAll() {
         return userRepository.findAll().stream()
-            .map(user -> {
-                UserStatus userStatus = userStatusRepository.findByUser_Id(user.getId())
-                    .orElseThrow(() -> UserStatusNotFoundException.byUserId(user.getId()));
-                boolean online = userStatus.isOnline();
-                return UserResponseDto.from(user, online);
-            })
+            .map(this::toResponse)
             .toList();
     }
 
     @Override
     @PreAuthorize("hasRole('ADMIN')")
+    @CacheEvict(value = "users", allEntries = true)
     public UserResponseDto updateRole(UUID requesterId, UUID targetUserId, Role newRole) {
         User user = userRepository.findById(targetUserId)
             .orElseThrow(() -> new UserNotFoundException(targetUserId));
@@ -168,7 +168,7 @@ public class BasicUserService implements UserService {
         log.info("[ROLE_CHANGE] requesterId={}, targetUserId={}, {} -> {}",
             requesterId, targetUserId, oldRole, newRole);
         jwtRegistry.invalidateJwtInformationByUserId(targetUserId);
-
+        eventPublisher.publishEvent(new RoleUpdatedEvent(targetUserId, oldRole, newRole));
 
         return toResponse(user);
     }

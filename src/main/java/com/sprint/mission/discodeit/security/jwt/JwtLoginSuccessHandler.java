@@ -40,6 +40,7 @@ public class JwtLoginSuccessHandler implements AuthenticationSuccessHandler {
         String refreshToken = jwtTokenProvider.generateRefreshToken(user.id());
         jwtRegistry.registerJwtInformation(new JwtInformation(user.id(), accessToken, refreshToken));
 
+
         //Refresh Token → 쿠키
         ResponseCookie cookie = jwtTokenProvider.createRefreshTokenCookie(refreshToken);
         response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
@@ -48,7 +49,10 @@ public class JwtLoginSuccessHandler implements AuthenticationSuccessHandler {
         response.setStatus(HttpServletResponse.SC_OK);
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
-        objectMapper.writeValue(response.getWriter(), new JwtDto(user, accessToken));
+
+
+        UserResponseDto loggedInUser = user.withOnline(true);
+        objectMapper.writeValue(response.getWriter(), new JwtDto(loggedInUser, accessToken));
 
         log.info("[LOGIN] userId={}", user.id());
     }

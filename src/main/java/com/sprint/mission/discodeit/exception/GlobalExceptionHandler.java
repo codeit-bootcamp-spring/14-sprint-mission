@@ -82,6 +82,8 @@ public class GlobalExceptionHandler {
             case PRIVATE_CHANNEL_UPDATE -> HttpStatus.FORBIDDEN;      // 403
             case INVALID_CREDENTIALS,
                  INVALID_REFRESH_TOKEN-> HttpStatus.UNAUTHORIZED;      // 401
+            case NOTIFICATION_NOT_FOUND -> HttpStatus.NOT_FOUND;
+            case NOTIFICATION_ACCESS_DENIED -> HttpStatus.FORBIDDEN;
         };
     }
     @ExceptionHandler(AccessDeniedException.class)   // org.springframework.security.access.AccessDeniedException

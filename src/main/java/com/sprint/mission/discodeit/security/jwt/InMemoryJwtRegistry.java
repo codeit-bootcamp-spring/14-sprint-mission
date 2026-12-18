@@ -5,7 +5,10 @@ import java.util.Queue;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.atomic.AtomicBoolean;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.Cache;
+import org.springframework.cache.CacheManager;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -17,9 +20,11 @@ public class InMemoryJwtRegistry implements JwtRegistry {
     private final Map<UUID, Queue<JwtInformation>> origin = new ConcurrentHashMap<>();
     private final int maxActiveJwtCount;
     private final JwtTokenProvider jwtTokenProvider;
+    private final CacheManager cacheManager;
 
-    public InMemoryJwtRegistry(JwtTokenProvider jwtTokenProvider) {
+    public InMemoryJwtRegistry(JwtTokenProvider jwtTokenProvider, CacheManager cacheManager) {
         this.jwtTokenProvider = jwtTokenProvider;
+        this.cacheManager = cacheManager;
         this.maxActiveJwtCount = 1;   // 최대 동시 로그인 수
     }
 
@@ -36,11 +41,13 @@ public class InMemoryJwtRegistry implements JwtRegistry {
             queue.add(jwtInformation);
             return queue;
         });
+        evictUsersCache();
     }
 
     @Override
     public void invalidateJwtInformationByUserId(UUID userId) {
         origin.remove(userId);
+        evictUsersCache();
     }
 
     @Override
@@ -64,12 +71,19 @@ public class InMemoryJwtRegistry implements JwtRegistry {
     }
 
     @Override
-    public void rotateJwtInformation(String refreshToken, JwtInformation newJwtInformation) {
+    public boolean rotateJwtInformation(String refreshToken, JwtInformation newJwtInformation) {
+        AtomicBoolean rotated = new AtomicBoolean(false);
+
         origin.computeIfPresent(newJwtInformation.userId(), (userId, queue) -> {
-            queue.removeIf(info -> info.refreshToken().equals(refreshToken));   // 옛날 거 빼고
-            queue.add(newJwtInformation);                                       // 새 거 넣기
+            boolean removed = queue.removeIf(info -> info.refreshToken().equals(refreshToken));
+            if (removed) {
+                queue.add(newJwtInformation);
+                rotated.set(true);
+            }
             return queue;
         });
+
+        return rotated.get();   // 로그인 상태는 그대로라 캐시 무효화 불필요
     }
 
     @Override
@@ -78,10 +92,19 @@ public class InMemoryJwtRegistry implements JwtRegistry {
         for (UUID userId : origin.keySet()) {
             origin.computeIfPresent(userId, (key, queue) -> {
                 // Refresh Token이 만료됐으면 그 로그인은 완전히 끝난 것
-                queue.removeIf(info -> !jwtTokenProvider.validateToken(info.refreshToken()));
+                queue.removeIf(info -> !jwtTokenProvider.validateToken(info.refreshToken()).isValid());
                 return queue.isEmpty() ? null : queue;   // null을 반환하면 Map에서 키가 삭제됨
             });
         }
+        evictUsersCache();
         log.debug("만료된 JWT 정보 정리 완료");
+    }
+
+    // 로그인 상태(online)가 바뀌면 사용자 목록 캐시 무효화
+    private void evictUsersCache() {
+        Cache cache = cacheManager.getCache("users");
+        if (cache != null) {
+            cache.clear();
+        }
     }
 }

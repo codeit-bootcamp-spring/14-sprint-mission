@@ -1,14 +1,21 @@
 package com.sprint.mission.discodeit.security.jwt;
 
+import com.sprint.mission.discodeit.dto.user.UserResponseDto;
+import com.sprint.mission.discodeit.entity.Role;
+import com.sprint.mission.discodeit.security.DiscodeitUserDetails;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.util.List;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -23,7 +30,6 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private static final String BEARER_PREFIX = "Bearer ";
 
     private final JwtTokenProvider jwtTokenProvider;
-    private final UserDetailsService userDetailsService;
     private final JwtRegistry jwtRegistry;
 
     @Override
@@ -32,29 +38,29 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         String token = resolveToken(request);
 
-        // Bearer 토큰이 있고, 유효하고, Access 토큰일 때만 인증 처리
-        if (token != null
-            && jwtTokenProvider.validateToken(token)
-            && !jwtTokenProvider.isRefreshToken(token)
-            && jwtRegistry.hasActiveJwtInformationByAccessToken(token)) {
-            try {
-                String username = jwtTokenProvider.getUsername(token);
-                UserDetails userDetails = userDetailsService.loadUserByUsername(username);
+        if (token != null) {
+            TokenValidation result = jwtTokenProvider.validateToken(token);   // 파싱 1번
+
+            if (result.isExpired()) {
+                request.setAttribute("jwtError", "TOKEN_EXPIRED");
+            }
+
+            if (result.isValid()
+                && result.isAccessToken()
+                && jwtRegistry.hasActiveJwtInformationByAccessToken(token)) {
+
+                // DB 조회 없이 클레임으로 principal 생성
+                UserResponseDto userDto = new UserResponseDto(
+                    result.userId(), result.username(), null, null, true, result.role());
+                DiscodeitUserDetails principal = new DiscodeitUserDetails(userDto, null);
 
                 UsernamePasswordAuthenticationToken authentication =
-                    new UsernamePasswordAuthenticationToken(
-                        userDetails,
-                        null,
-                        userDetails.getAuthorities());
+                    new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities());
                 authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
-
                 SecurityContextHolder.getContext().setAuthentication(authentication);
-            } catch (UsernameNotFoundException e) {
-                log.debug("토큰의 사용자를 찾을 수 없음");
             }
         }
 
-        // 토큰이 없거나 틀려도 일단 다음으로 넘김
         filterChain.doFilter(request, response);
     }
 

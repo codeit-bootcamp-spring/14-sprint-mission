@@ -29,14 +29,21 @@ public class ReadStatus extends BaseUpdatableEntity{
     @Column(name = "last_read_at", nullable = false)
     private Instant lastReadAt;
 
+    @Column(nullable = false)
+    private boolean notificationEnabled;
     public ReadStatus(User user, Channel channel, Instant lastReadAt) {
         this.user = user;
         this.channel = channel;
         this.lastReadAt = lastReadAt;
+        this.notificationEnabled = channel.getType() == ChannelType.PRIVATE;
     }
 
     public void update(Instant lastReadAt) {
         if (lastReadAt != null) this.lastReadAt = lastReadAt;
+    }
+
+    public void updateNotificationEnabled(boolean notificationEnabled) {
+        this.notificationEnabled = notificationEnabled;
     }
 
 }
