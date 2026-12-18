@@ -1,10 +1,9 @@
 package com.sprint.mission.discodeit.core.domain.binaryContent;
 
 import com.sprint.mission.discodeit.core.domain.base.BaseEntity;
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
+import com.sprint.mission.discodeit.core.domain.base.BaseUpdatableEntity;
+import jakarta.persistence.*;
 
-import jakarta.persistence.Table;
 import lombok.AccessLevel;
 
 import lombok.Getter;
@@ -18,22 +17,30 @@ import lombok.NoArgsConstructor;
 @Table(name = "binary_contents")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class BinaryContent extends BaseEntity {
+public class BinaryContent extends BaseUpdatableEntity {
     @Column(length = 255, nullable = false)
     private String fileName;
     @Column(nullable = false)
     private Long size;
     @Column(length = 100, nullable = false)
     private String contentType;
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private BinaryContentStatus status;
 
     private BinaryContent(String fileName, String contentType, byte[] bytes) {
         super();
         this.fileName = fileName;
         this.size = (long) bytes.length;
         this.contentType = contentType;
+        this.status = BinaryContentStatus.PROCESSING;
     }
 
     public static BinaryContent of(String fileName, String contentType, byte[] bytes) {
         return new BinaryContent(fileName, contentType, bytes);
+    }
+
+    public void updateStatus(BinaryContentStatus status) {
+        this.status = status;
     }
 }

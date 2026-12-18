@@ -10,6 +10,14 @@ discodeit:
       bucket: ${AWS_S3_BUCKET}
 
 spring:
+  cache:
+    type: caffeine
+    cache-names: [users, channels, notifications]
+    caffeine:
+      spec: >-
+        maximumSize=100,
+        expireAfterAccess=600s,
+        recordStats
   datasource:
     driver-class-name: org.postgresql.Driver
   jpa:
@@ -41,6 +49,9 @@ management:
   endpoint:
     health:
       show-details: always
+  observations:
+    annotations:
+      enabled: true
 
 info:
   name: Discodeit

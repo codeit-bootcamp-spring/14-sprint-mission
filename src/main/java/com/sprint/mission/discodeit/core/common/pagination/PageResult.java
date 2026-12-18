@@ -23,4 +23,8 @@ public record PageResult<T, C>(List<T> content, C nextCursor, int size, boolean 
     public <R> PageResult<R, C> map(Function<? super T, ? extends R> mapper) {
         return new PageResult<>(content.stream().<R>map(mapper).toList(), nextCursor, size, hasNext);
     }
+
+    public <R> PageResult<R, C> mapAll(Function<? super List<T>, ? extends List<R>> mapper) {
+        return new PageResult<>(mapper.apply(content), nextCursor, size, hasNext);
+    }
 }

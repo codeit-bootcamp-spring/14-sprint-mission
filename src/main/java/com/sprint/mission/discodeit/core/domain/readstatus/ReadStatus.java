@@ -3,6 +3,7 @@ package com.sprint.mission.discodeit.core.domain.readstatus;
 import com.sprint.mission.discodeit.core.domain.base.BaseUpdatableEntity;
 import com.sprint.mission.discodeit.core.domain.channel.Channel;
 import com.sprint.mission.discodeit.core.domain.user.User;
+import jakarta.annotation.Nullable;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.OnDelete;
@@ -29,10 +30,15 @@ import java.util.UUID;
 public class ReadStatus extends BaseUpdatableEntity {
     @Column(nullable = false)
     private Instant lastReadAt;
+
+    @Column(nullable = false)
+    private boolean notificationEnabled;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(nullable = false)
     @OnDelete(action = OnDeleteAction.CASCADE)
     private User user;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(nullable = false)
     @OnDelete(action = OnDeleteAction.CASCADE)
@@ -43,6 +49,7 @@ public class ReadStatus extends BaseUpdatableEntity {
         this.user = user;
         this.channel = channel;
         this.lastReadAt = lastReadAt;
+        this.notificationEnabled = channel.isPrivate();
     }
 
     public static ReadStatus of(User user, Channel channel, Instant lastReadAt) {
@@ -55,8 +62,13 @@ public class ReadStatus extends BaseUpdatableEntity {
                 .toList();
     }
 
-    public ReadStatus update(Instant newLastReadAt) {
-        this.lastReadAt = newLastReadAt;
+    public ReadStatus update(@Nullable Instant newLastReadAt, @Nullable Boolean newNotificationEnabled) {
+        if (newLastReadAt != null) {
+            this.lastReadAt = newLastReadAt;
+        }
+        if (newNotificationEnabled != null) {
+            this.notificationEnabled = newNotificationEnabled;
+        }
         return this;
     }
 

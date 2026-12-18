@@ -22,10 +22,10 @@ import java.util.UUID;
         name = "discodeit.storage.type",
         havingValue = "local"
 )
-public class LocalBinaryContentStoragePort implements BinaryContentStoragePort {
+public class LocalBinaryContentStorageAdapter implements BinaryContentStoragePort {
     private final Path root;
 
-    public LocalBinaryContentStoragePort(
+    public LocalBinaryContentStorageAdapter(
             @Value(value = "${discodeit.storage.local.root-path}") Path root
     ) {
         this.root = root;
@@ -48,6 +48,7 @@ public class LocalBinaryContentStoragePort implements BinaryContentStoragePort {
     @MutationLog
     @Override
     public UUID put(UUID id, byte[] bytes) {
+        testDelay();
         Path path = resolvePath(id);
         if (Files.exists(path)) {
             throw new StorageException(StorageExceptionType.LOCAL_STORAGE_FILE_ALREADY_EXISTS, Collections.emptyMap());
@@ -59,6 +60,15 @@ public class LocalBinaryContentStoragePort implements BinaryContentStoragePort {
             throw new StorageException(StorageExceptionType.LOCAL_STORAGE_FILE_CREATION_FAILED, Collections.emptyMap(), e);
         }
         return id;
+    }
+
+    private void testDelay() {
+        try {
+            Thread.sleep(3000);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new RuntimeException("Thread interrupted while simulating delay", e);
+        }
     }
 
     @Override

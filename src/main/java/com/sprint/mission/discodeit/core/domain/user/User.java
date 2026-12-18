@@ -1,12 +1,9 @@
 package com.sprint.mission.discodeit.core.domain.user;
 
 import com.sprint.mission.discodeit.core.domain.base.BaseUpdatableEntity;
-import com.sprint.mission.discodeit.core.domain.binaryContent.BinaryContent;
 import jakarta.annotation.Nullable;
 import jakarta.persistence.*;
 import lombok.*;
-import org.hibernate.annotations.OnDelete;
-import org.hibernate.annotations.OnDeleteAction;
 
 import java.util.*;
 
@@ -25,14 +22,8 @@ public class User extends BaseUpdatableEntity {
     private String password;
 
     @ToString.Include
-    @OneToOne(
-            fetch = FetchType.LAZY,
-            cascade = {CascadeType.PERSIST, CascadeType.REMOVE},
-            orphanRemoval = true
-    )
-    @JoinColumn(unique = true)
-    @OnDelete(action = OnDeleteAction.SET_NULL)
-    private BinaryContent profile;
+    @Column(name = "profile_id", unique = true)
+    private UUID profileId;
 
     @Column(nullable = false, length = 20)
     private Role role;
@@ -41,9 +32,9 @@ public class User extends BaseUpdatableEntity {
             String username,
             String email,
             String password,
-            BinaryContent createdProfile
+            @Nullable UUID profileId
     ) {
-        return new User(username, email, password, createdProfile, Role.USER);
+        return new User(username, email, password, profileId, Role.USER);
     }
 
     public static User createAdmin(
@@ -54,7 +45,7 @@ public class User extends BaseUpdatableEntity {
         return new User(username, email, password, null, Role.ADMIN);
     }
 
-    private User(String username, String email, String password, @Nullable BinaryContent profile, Role role) {
+    private User(String username, String email, String password, @Nullable UUID profileId, Role role) {
         super();
         if (Objects.isNull(username) || Objects.isNull(email) || Objects.isNull(password)) {
             Map<String, Object> details = new HashMap<>();
@@ -68,14 +59,13 @@ public class User extends BaseUpdatableEntity {
         this.email = email;
         this.password = password;
         this.role = role;
-        assignIfNotNull(profile, () -> this.profile = profile);
+        this.profileId = profileId;
     }
 
-    public User update(String username, String email, String password, BinaryContent profile) {
+    public User update(String username, String email, String password) {
         assignIfNotNull(username, () -> this.username = username);
         assignIfNotNull(email, () -> this.email = email);
         assignIfNotNull(password, () -> this.password = password);
-        assignIfNotNull(profile, () -> this.profile = profile);
         return this;
     }
 
@@ -89,5 +79,22 @@ public class User extends BaseUpdatableEntity {
     public User updateRole(Role role) {
         this.role = role;
         return this;
+    }
+
+    public Optional<UUID> findProfileId() {
+        return Optional.ofNullable(profileId);
+    }
+
+    public Optional<UUID> changeProfile(@Nullable UUID newProfileId) {
+        if (Objects.isNull(newProfileId)) {
+            return Optional.empty();
+        }
+        UUID replaced = this.profileId;
+        this.profileId = newProfileId;
+        return Optional.ofNullable(replaced);
+    }
+
+    public String getRoleValue() {
+        return this.role.toString();
     }
 }

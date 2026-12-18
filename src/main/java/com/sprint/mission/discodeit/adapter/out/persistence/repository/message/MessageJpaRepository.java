@@ -15,8 +15,7 @@ public interface MessageJpaRepository extends JpaRepository<Message, UUID>, Mess
     @Query("""
             SELECT DISTINCT m FROM Message m
             LEFT JOIN FETCH m.attachments
-            LEFT JOIN FETCH m.author a
-            LEFT JOIN FETCH a.profile
+            LEFT JOIN FETCH m.author
             WHERE m.channel.id=:channelId AND m.createdAt < :cursor"""
     )
     Slice<Message> findAllByChannelId(UUID channelId, Instant cursor, Pageable pageable);

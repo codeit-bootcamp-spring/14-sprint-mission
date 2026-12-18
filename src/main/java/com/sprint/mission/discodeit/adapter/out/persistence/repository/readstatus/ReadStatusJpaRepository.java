@@ -3,6 +3,7 @@ package com.sprint.mission.discodeit.adapter.out.persistence.repository.readstat
 import com.sprint.mission.discodeit.core.domain.readstatus.ReadStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 
+import java.util.List;
 import java.util.UUID;
 
 public interface ReadStatusJpaRepository extends JpaRepository<ReadStatus, UUID>, ReadStatusQueryRepository {
@@ -11,4 +12,6 @@ public interface ReadStatusJpaRepository extends JpaRepository<ReadStatus, UUID>
     void deleteAllByUser_Id(UUID userId);
 
     void deleteAllByChannel_Id(UUID channelId);
+
+    List<ReadStatus> findAllByChannel_Id(UUID channelId);
 }

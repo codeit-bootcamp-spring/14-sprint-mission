@@ -1,8 +1,9 @@
 package com.sprint.mission.discodeit.core.application.message.service;
 
-import com.sprint.mission.discodeit.core.application.binarycontent.port.out.BinaryContentStoragePort;
+import com.sprint.mission.discodeit.core.application.binarycontent.port.out.BinaryContentEventPublisher;
 import com.sprint.mission.discodeit.core.application.binarycontent.port.in.dto.request.CreateBinaryContentCommand;
 import com.sprint.mission.discodeit.core.application.channel.port.out.ChannelPort;
+import com.sprint.mission.discodeit.core.application.message.port.out.MessageEventPublisher;
 import com.sprint.mission.discodeit.core.common.pagination.PageQuery;
 import com.sprint.mission.discodeit.core.common.pagination.PageResult;
 import com.sprint.mission.discodeit.core.application.message.port.in.MessageUseCase;
@@ -10,12 +11,13 @@ import com.sprint.mission.discodeit.core.application.message.port.in.dto.respons
 import com.sprint.mission.discodeit.core.application.message.port.out.MessagePort;
 import com.sprint.mission.discodeit.core.application.readstatus.port.out.ReadStatusPort;
 import com.sprint.mission.discodeit.core.application.user.port.out.UserPort;
-import com.sprint.mission.discodeit.core.application.user.port.out.UserSessionPort;
 import com.sprint.mission.discodeit.core.common.annotation.ApplicationService;
 import com.sprint.mission.discodeit.core.common.log.MutationLog;
 import com.sprint.mission.discodeit.core.domain.binaryContent.BinaryContent;
+import com.sprint.mission.discodeit.core.application.binarycontent.event.BinaryContentCreatedEvent;
 import com.sprint.mission.discodeit.core.domain.channel.Channel;
 import com.sprint.mission.discodeit.core.domain.message.Message;
+import com.sprint.mission.discodeit.core.domain.message.MessageCreatedEvent;
 import com.sprint.mission.discodeit.core.domain.user.User;
 import jakarta.annotation.Nullable;
 import lombok.RequiredArgsConstructor;
@@ -33,9 +35,11 @@ public class MessageApplication implements MessageUseCase {
     private final MessagePort messages;
     private final ChannelPort channels;
     private final UserPort users;
-    private final UserSessionPort userSessions;
     private final ReadStatusPort readStatuses;
-    private final BinaryContentStoragePort binaryContentStoragePort;
+    private final MessageResultAssembler messageResultAssembler;
+    private final BinaryContentEventPublisher binaryContentEventPublisher;
+    private final MessageEventPublisher messageEventPublisher;
+
 
     @Override
     @PreAuthorize("principal.userId == #userId")
@@ -59,18 +63,31 @@ public class MessageApplication implements MessageUseCase {
                 )
         );
 
-        saveCreatedAttachments(createdAttachments, createFileCommands);
+        List<UUID> receiverIds = channel.getParticipants().stream()
+                .map(User::getId)
+                .toList();
 
-        return toResult(created);
+        messageEventPublisher.publish(MessageCreatedEvent.of(
+                receiverIds,
+                channelId,
+                user.getUsername(),
+                channel.getName(),
+                created.getContent()
+        ));
+        publishBinaryContentCreatedEvents(createFileCommands, createdAttachments);
+        return messageResultAssembler.toResult(created);
     }
 
-    private void saveCreatedAttachments(List<BinaryContent> createdAttachments, List<CreateBinaryContentCommand> createFileCommands) {
-        if (Objects.nonNull(createFileCommands) && !createFileCommands.isEmpty()) {
-            for (int i = 0; i < createFileCommands.size(); i++) {
-                UUID id = createdAttachments.get(i).getId();
-                byte[] content = createFileCommands.get(i).content();
-                binaryContentStoragePort.put(id, content);
-            }
+    private void publishBinaryContentCreatedEvents(List<CreateBinaryContentCommand> createFileCommands, List<BinaryContent> createdAttachments) {
+        for (int i = 0; i < createFileCommands.size(); i++) {
+            BinaryContent attachment = createdAttachments.get(i);
+            CreateBinaryContentCommand command = createFileCommands.get(i);
+            binaryContentEventPublisher.publish(
+                    BinaryContentCreatedEvent.of(
+                            attachment.getId(),
+                            command.content()
+                    )
+            );
         }
     }
 
@@ -98,11 +115,11 @@ public class MessageApplication implements MessageUseCase {
             PageQuery pageQuery
     ) {
         PageResult<Message, Instant> page = messages.findAllByChannelId(
-                        channelId,
-                        Optional.ofNullable(cursor).orElse(Instant.now(Clock.systemDefaultZone())),
-                        pageQuery
-                );
-        return page.map(this::toResult);
+                channelId,
+                Optional.ofNullable(cursor).orElse(Instant.now(Clock.systemDefaultZone())),
+                pageQuery
+        );
+        return page.mapAll(messageResultAssembler::toResults);
     }
 
     @Override
@@ -112,7 +129,7 @@ public class MessageApplication implements MessageUseCase {
     public MessageResult updateMessage(UUID id, String content, UUID userId) {
         Message updating = messages.get(id);
         validateAuthor(updating, userId);
-        return toResult(updating.updateContent(content));
+        return messageResultAssembler.toResult(updating.updateContent(content));
     }
 
     @Override
@@ -123,19 +140,12 @@ public class MessageApplication implements MessageUseCase {
         Message deleting = messages.get(id);
         validateAuthor(deleting, userId);
         messages.delete(deleting);
-        return toResult(deleting);
+        return messageResultAssembler.toResult(deleting);
     }
 
     private void validateAuthor(Message message, UUID userId) {
         if (!message.isAuthorBy(userId)) {
             throw new AccessDeniedException("메시지 작성자만 수정하거나 삭제할 수 있습니다.");
         }
-    }
-
-    private MessageResult toResult(Message message) {
-        User author = message.getAuthor();
-        boolean isOnline = Objects.nonNull(author)
-                && userSessions.isOnline(author.getId());
-        return MessageResult.from(message, isOnline);
     }
 }
