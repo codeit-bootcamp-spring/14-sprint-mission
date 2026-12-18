@@ -1,96 +1,133 @@
 package com.sprint.mission.discodeit.security.jwt;
 
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.scheduling.annotation.Scheduled;
-import org.springframework.stereotype.Component;
-
+import com.sprint.mission.discodeit.dto.data.JwtInformation;
 import java.util.Map;
 import java.util.Queue;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentLinkedDeque;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.scheduling.annotation.Scheduled;
 
-/**
- * 메모리(Map)에 로그인 정보를 저장하는 JwtRegistry. 구현체입니다.
- * 서버를 재시작하면 모든 로그인 정보가 사라집니다. (세션과 동일)
- */
-@Slf4j
-@Component
+
+@RequiredArgsConstructor
 public class InMemoryJwtRegistry implements JwtRegistry {
 
-    // <userId, Queue<JwtInformation>>
-    private final Map<UUID, Queue<JwtInformation>> origin = new ConcurrentHashMap<>();
-    private final int maxActiveJwtCount;
-    private final JwtTokenProvider jwtTokenProvider;
+  // <userId, Queue<JwtInformation>>
+  private final Map<UUID, Queue<JwtInformation>> origin = new ConcurrentHashMap<>();
+  private final Set<String> accessTokenIndexes = ConcurrentHashMap.newKeySet();
+  private final Set<String> refreshTokenIndexes = ConcurrentHashMap.newKeySet();
 
-    public InMemoryJwtRegistry(JwtTokenProvider jwtTokenProvider) {
-        this.jwtTokenProvider = jwtTokenProvider;
-        this.maxActiveJwtCount = 1; // 동시 로그인 1개만 허용
-    }
+  private final int maxActiveJwtCount;
+  private final JwtTokenProvider jwtTokenProvider;
 
-    @Override
-    public void registerJwtInformation(JwtInformation jwtInformation) {
-        UUID userId = jwtInformation.getUserDto().id();
-        origin.compute(userId, (key, queue) -> {
-            if (queue == null) {
-                queue = new ConcurrentLinkedDeque<>();
-            }
-            // 최대 개수를 넘으면 가장 오래된 로그인부터 제거 -> 기존 로그인 무효화
-            while (queue.size() >= maxActiveJwtCount) {
-                queue.poll();
-            }
-            queue.add(jwtInformation);
-            return queue;
-        });
-    }
+  @CacheEvict(cacheNames = {"users", "channels"}, allEntries = true)
+  @Override
+  public void registerJwtInformation(JwtInformation jwtInformation) {
+    origin.compute(jwtInformation.getUserDto().id(), (key, queue) -> {
+      if (queue == null) {
+        queue = new ConcurrentLinkedQueue<>();
+      }
+      // If the queue exceeds the max size, remove the oldest token
+      if (queue.size() >= maxActiveJwtCount) {
+        JwtInformation deprecatedJwtInformation = queue.poll();// Remove the oldest token
+        if (deprecatedJwtInformation != null) {
+          removeTokenIndex(
+              deprecatedJwtInformation.getAccessToken(),
+              deprecatedJwtInformation.getRefreshToken()
+          );
+        }
+      }
+      queue.add(jwtInformation); // Add the new token
+      addTokenIndex(
+          jwtInformation.getAccessToken(),
+          jwtInformation.getRefreshToken()
+      );
+      return queue;
+    });
+  }
 
-    @Override
-    public void invalidateJwtInformationByUserId(UUID userId) {
-        origin.remove(userId);
-    }
+  @CacheEvict(cacheNames = {"users", "channels"}, allEntries = true)
+  @Override
+  public void invalidateJwtInformationByUserId(UUID userId) {
+    origin.computeIfPresent(userId, (key, queue) -> {
+      queue.forEach(jwtInformation -> {
+        removeTokenIndex(
+            jwtInformation.getAccessToken(),
+            jwtInformation.getRefreshToken()
+        );
+      });
+      queue.clear(); // Clear the queue for this user
+      return null; // Remove the user from the registry
+    });
+  }
 
-    @Override
-    public boolean hasActiveJwtInformationByUserId(UUID userId) {
-        Queue<JwtInformation> queue = origin.get(userId);
-        return queue != null && !queue.isEmpty();
-    }
+  @Override
+  public boolean hasActiveJwtInformationByUserId(UUID userId) {
+    return origin.containsKey(userId);
+  }
 
-    @Override
-    public boolean hasActiveJwtInformationByAccessToken(String accessToken) {
-        return origin.values().stream()
-                .flatMap(Queue::stream)
-                .anyMatch(info -> info.getAccessToken().equals(accessToken));
-    }
+  @Override
+  public boolean hasActiveJwtInformationByAccessToken(String accessToken) {
+    return accessTokenIndexes.contains(accessToken);
+  }
 
-    @Override
-    public boolean hasActiveJwtInformationByRefreshToken(String refreshToken) {
-        return origin.values().stream()
-                .flatMap(Queue::stream)
-                .anyMatch(info -> info.getRefreshToken().equals(refreshToken));
-    }
+  @Override
+  public boolean hasActiveJwtInformationByRefreshToken(String refreshToken) {
+    return refreshTokenIndexes.contains(refreshToken);
+  }
 
-    @Override
-    public void rotateJwtInformation(String refreshToken, JwtInformation newJwtInformation) {
-        origin.values().stream()
-                .flatMap(Queue::stream)
-                .filter(info -> info.getRefreshToken().equals(refreshToken))
-                .findFirst()
-                .ifPresent(info -> info.rotate(
-                        newJwtInformation.getAccessToken(),
-                        newJwtInformation.getRefreshToken()
-                ));
-    }
+  @Override
+  public void rotateJwtInformation(String refreshToken, JwtInformation newJwtInformation) {
+    origin.computeIfPresent(newJwtInformation.getUserDto().id(), (key, queue) -> {
+      queue.stream().filter(jwtInformation -> jwtInformation.getRefreshToken().equals(refreshToken))
+          .findFirst()
+          .ifPresent(jwtInformation -> {
+            removeTokenIndex(jwtInformation.getAccessToken(), jwtInformation.getRefreshToken());
+            jwtInformation.rotate(
+                newJwtInformation.getAccessToken(),
+                newJwtInformation.getRefreshToken()
+            );
+            addTokenIndex(
+                newJwtInformation.getAccessToken(),
+                newJwtInformation.getRefreshToken()
+            );
+          });
+      return queue;
+    });
+  }
 
-    // 5분마다 리프레시 토큰까지 만료된 로그인 정보를 정리합니다.
-    @Scheduled(fixedDelay = 1000 * 60 * 5)
-    @Override
-    public void clearExpiredJwtInformation() {
-        origin.forEach((userId, queue) -> {
-            queue.removeIf(info -> !jwtTokenProvider.validateRefreshToken(info.getRefreshToken()));
-            if (queue.isEmpty()) {
-                origin.remove(userId, queue);
-            }
-        });
-        log.debug("만료된 JWT 정보 정리 완료");
-    }
+  @CacheEvict(cacheNames = {"users", "channels"}, allEntries = true)
+  @Scheduled(fixedDelay = 1000 * 60 * 5)
+  @Override
+  public void clearExpiredJwtInformation() {
+    origin.entrySet().removeIf(entry -> {
+      Queue<JwtInformation> queue = entry.getValue();
+      queue.removeIf(jwtInformation -> {
+        boolean isExpired =
+            !jwtTokenProvider.validateAccessToken(jwtInformation.getAccessToken()) ||
+                !jwtTokenProvider.validateRefreshToken(jwtInformation.getRefreshToken());
+        if (isExpired) {
+          removeTokenIndex(
+              jwtInformation.getAccessToken(),
+              jwtInformation.getRefreshToken()
+          );
+        }
+        return isExpired;
+      });
+      return queue.isEmpty(); // Remove the entry if the queue is empty
+    });
+  }
+
+  private void addTokenIndex(String accessToken, String refreshToken) {
+    accessTokenIndexes.add(accessToken);
+    refreshTokenIndexes.add(refreshToken);
+  }
+
+  private void removeTokenIndex(String accessToken, String refreshToken) {
+    accessTokenIndexes.remove(accessToken);
+    refreshTokenIndexes.remove(refreshToken);
+  }
 }

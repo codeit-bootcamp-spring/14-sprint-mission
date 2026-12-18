@@ -1,64 +1,94 @@
 package com.sprint.mission.discodeit.security.jwt;
 
+import tools.jackson.databind.ObjectMapper;
+import com.sprint.mission.discodeit.exception.ErrorResponse;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
+import org.springframework.stereotype.Component;
+import org.springframework.util.StringUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-import java.io.IOException;
-
-/**
- * Authorization: Bearer {엑세스 토큰} 헤더로 인증합니다.
- * 토큰이 없거나 유효하지 않으면 인증하지 않고 넘깁니다. -> 인증이 필요한 API 라면 401
- * @Component를 붙이지 않습니다. 붙이면 Spring Boot가 일반 서블릿 필터로도 한 번 더 등록한다.
- * SecurityConfig 에서 직접 생성해서 Security 필터 체인에만 넣는다.
- */
 @Slf4j
+@Component
 @RequiredArgsConstructor
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
-    private static final String BEARER_PREFIX = "Bearer ";
-    private final JwtTokenProvider jwtTokenProvider;
-    private final UserDetailsService userDetailsService;
-    private final JwtRegistry jwtRegistry;
+  private final JwtTokenProvider tokenProvider;
+  private final UserDetailsService userDetailsService;
+  private final ObjectMapper objectMapper;
+  private final JwtRegistry jwtRegistry;
 
-    @Override
-    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
-                                    FilterChain filterChain) throws ServletException, IOException {
-        String token =  resolveToken(request);
-        if (token != null
-        && jwtTokenProvider.validateAccessToken(token)
-        && jwtRegistry.hasActiveJwtInformationByAccessToken(token)) {
-            try {
-                String username = jwtTokenProvider.getUsernameFromToken(token);
-                UserDetails userDetails = userDetailsService.loadUserByUsername(username);
+  @Override
+  protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
+      FilterChain filterChain) throws ServletException, IOException {
 
-                UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
-                        userDetails, null, userDetails.getAuthorities()
-                );
-                SecurityContextHolder.getContext().setAuthentication(authentication);
-            } catch (Exception e) {
-                // 토큰은 유효하지만 사용자가 삭제된 경우 등 -> 인증하지 않음
-                log.debug("JWT 인증 실패: {}", e.getMessage());
-                SecurityContextHolder.clearContext();
-            }
+    try {
+      String token = resolveToken(request);
+
+      if (StringUtils.hasText(token)) {
+        if (tokenProvider.validateAccessToken(token) && jwtRegistry.hasActiveJwtInformationByAccessToken(
+            token)) {
+          String username = tokenProvider.getUsernameFromToken(token);
+
+          UserDetails userDetails = userDetailsService.loadUserByUsername(username);
+
+          UsernamePasswordAuthenticationToken authentication =
+              new UsernamePasswordAuthenticationToken(
+                  userDetails,
+                  null,
+                  userDetails.getAuthorities()
+              );
+
+          authentication.setDetails(
+              new WebAuthenticationDetailsSource().buildDetails(request)
+          );
+
+          SecurityContextHolder.getContext().setAuthentication(authentication);
+          log.debug("Set authentication for user: {}", username);
+        } else {
+          log.debug("Invalid JWT token");
+          sendErrorResponse(response, "Invalid JWT token", HttpServletResponse.SC_UNAUTHORIZED);
+          return;
         }
-        filterChain.doFilter(request, response);
+      }
+    } catch (Exception e) {
+      log.debug("JWT authentication failed: {}", e.getMessage());
+      SecurityContextHolder.clearContext();
+      sendErrorResponse(response, "JWT authentication failed", HttpServletResponse.SC_UNAUTHORIZED);
+      return;
     }
-    // "Bearer"로 시작하는 경우에만 토큰을 꺼낸다.
-    private String resolveToken(HttpServletRequest request) {
-        String header = request.getHeader(HttpHeaders.AUTHORIZATION);
-        if (header != null && header.startsWith(BEARER_PREFIX)) {
-            return header.substring(BEARER_PREFIX.length());
-        }
-        return null;
+
+    filterChain.doFilter(request, response);
+  }
+
+  private String resolveToken(HttpServletRequest request) {
+    String bearerToken = request.getHeader("Authorization");
+    if (StringUtils.hasText(bearerToken) && bearerToken.startsWith("Bearer ")) {
+      return bearerToken.substring(7);
     }
+    return null;
+  }
+
+  private void sendErrorResponse(HttpServletResponse response, String message, int status)
+      throws IOException {
+    ErrorResponse errorResponse = new ErrorResponse(new RuntimeException(message), status);
+
+    response.setStatus(status);
+    response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+    response.setCharacterEncoding("UTF-8");
+
+    String jsonResponse = objectMapper.writeValueAsString(errorResponse);
+    response.getWriter().write(jsonResponse);
+  }
 }

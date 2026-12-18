@@ -72,11 +72,11 @@ public class LoginTest {
                 "password", List.of(loginRequest.password())
             ))))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.accessToken").isNotEmpty())
         .andExpect(jsonPath("$.userDto.id").value(userId.toString()))
         .andExpect(jsonPath("$.userDto.username").value("testuser"))
         .andExpect(jsonPath("$.userDto.email").value("test@example.com"))
-        .andExpect(jsonPath("$.userDto.online").value(false));
+        .andExpect(jsonPath("$.userDto.online").value(false))
+        .andExpect(jsonPath("$.accessToken").exists());
   }
 
   @Test

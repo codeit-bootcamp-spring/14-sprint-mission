@@ -4,6 +4,7 @@ import com.sprint.mission.discodeit.entity.Role;
 import com.sprint.mission.discodeit.security.Http403ForbiddenAccessDeniedHandler;
 import com.sprint.mission.discodeit.security.LoginFailureHandler;
 import com.sprint.mission.discodeit.security.SpaCsrfTokenRequestHandler;
+import com.sprint.mission.discodeit.security.jwt.InMemoryJwtRegistry;
 import com.sprint.mission.discodeit.security.jwt.JwtAuthenticationFilter;
 import com.sprint.mission.discodeit.security.jwt.JwtLoginSuccessHandler;
 import com.sprint.mission.discodeit.security.jwt.JwtLogoutHandler;
@@ -23,7 +24,6 @@ import org.springframework.security.config.annotation.method.configuration.Enabl
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
@@ -50,9 +50,7 @@ public class SecurityConfig {
       JwtLoginSuccessHandler jwtLoginSuccessHandler,
       LoginFailureHandler loginFailureHandler,
       ObjectMapper objectMapper,
-      JwtTokenProvider jwtTokenProvider,
-      UserDetailsService userDetailsService,
-      JwtRegistry jwtRegistry,
+      JwtAuthenticationFilter jwtAuthenticationFilter,
       JwtLogoutHandler jwtLogoutHandler
   )
       throws Exception {
@@ -63,12 +61,12 @@ public class SecurityConfig {
         )
         .formLogin(login -> login
             .loginProcessingUrl("/api/auth/login")
-                .successHandler(jwtLoginSuccessHandler)
+            .successHandler(jwtLoginSuccessHandler)
             .failureHandler(loginFailureHandler)
         )
         .logout(logout -> logout
             .logoutUrl("/api/auth/logout")
-                .addLogoutHandler(jwtLogoutHandler) //리프레시 토큰 쿠키 삭제 + 토큰 무효화
+            .addLogoutHandler(jwtLogoutHandler)
             .logoutSuccessHandler(
                 new HttpStatusReturningLogoutSuccessHandler(HttpStatus.NO_CONTENT))
         )
@@ -77,8 +75,8 @@ public class SecurityConfig {
                 PathPatternRequestMatcher.pathPattern(HttpMethod.GET, "/api/auth/csrf-token"),
                 PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/users"),
                 PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/auth/login"),
-                PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/auth/logout"),
                 PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/auth/refresh"),
+                PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/auth/logout"),
                 new NegatedRequestMatcher(PathPatternRequestMatcher.pathPattern("/api/**"))
             ).permitAll()
             .anyRequest().authenticated()
@@ -88,13 +86,10 @@ public class SecurityConfig {
             .accessDeniedHandler(new Http403ForbiddenAccessDeniedHandler(objectMapper))
         )
         .sessionManagement(session -> session
-                .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
-            )
-    // 로그인 필터보다 앞에서 Bearer 토큰으로 인증
-            .addFilterBefore(
-                    new JwtAuthenticationFilter(jwtTokenProvider, userDetailsService, jwtRegistry),
-                    UsernamePasswordAuthenticationFilter.class
-            )
+            .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
+        )
+        // Add JWT authentication filter
+        .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
     ;
     return http.build();
   }
@@ -134,5 +129,10 @@ public class SecurityConfig {
     DefaultMethodSecurityExpressionHandler handler = new DefaultMethodSecurityExpressionHandler();
     handler.setRoleHierarchy(roleHierarchy);
     return handler;
+  }
+
+  @Bean
+  public JwtRegistry jwtRegistry(JwtTokenProvider jwtTokenProvider) {
+    return new InMemoryJwtRegistry(1, jwtTokenProvider);
   }
 }

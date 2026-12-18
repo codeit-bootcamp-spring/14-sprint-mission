@@ -1,26 +1,30 @@
 package com.sprint.mission.discodeit.service.basic;
 
+import com.nimbusds.jose.JOSEException;
+import com.sprint.mission.discodeit.dto.data.JwtInformation;
 import com.sprint.mission.discodeit.dto.data.UserDto;
 import com.sprint.mission.discodeit.dto.request.RoleUpdateRequest;
 import com.sprint.mission.discodeit.entity.Role;
 import com.sprint.mission.discodeit.entity.User;
-import com.sprint.mission.discodeit.exception.auth.InvalidTokenException;
+import com.sprint.mission.discodeit.event.RoleUpdatedEvent;
+import com.sprint.mission.discodeit.exception.DiscodeitException;
+import com.sprint.mission.discodeit.exception.ErrorCode;
 import com.sprint.mission.discodeit.exception.user.UserNotFoundException;
 import com.sprint.mission.discodeit.mapper.UserMapper;
 import com.sprint.mission.discodeit.repository.UserRepository;
 import com.sprint.mission.discodeit.security.DiscodeitUserDetails;
-import com.sprint.mission.discodeit.security.jwt.JwtInformation;
 import com.sprint.mission.discodeit.security.jwt.JwtRegistry;
 import com.sprint.mission.discodeit.security.jwt.JwtTokenProvider;
 import com.sprint.mission.discodeit.service.AuthService;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.UUID;
 
 @Slf4j
 @RequiredArgsConstructor
@@ -30,8 +34,9 @@ public class BasicAuthService implements AuthService {
   private final UserRepository userRepository;
   private final UserMapper userMapper;
   private final JwtRegistry jwtRegistry;
-  private final JwtTokenProvider jwtTokenProvider;
+  private final JwtTokenProvider tokenProvider;
   private final UserDetailsService userDetailsService;
+  private final ApplicationEventPublisher eventPublisher;
 
   @PreAuthorize("hasRole('ADMIN')")
   @Transactional
@@ -47,34 +52,56 @@ public class BasicAuthService implements AuthService {
     User user = userRepository.findById(userId)
         .orElseThrow(() -> UserNotFoundException.withId(userId));
 
+    Role oldRole = user.getRole();
     Role newRole = request.newRole();
     user.updateRole(newRole);
 
     jwtRegistry.invalidateJwtInformationByUserId(userId);
 
+    // 실제로 권한이 바뀐 경우에만 알림
+    if (oldRole != newRole) {
+      eventPublisher.publishEvent(new RoleUpdatedEvent(userId, oldRole, newRole));
+    }
+
     return userMapper.toDto(user);
   }
 
-  @Transactional(readOnly = true)
   @Override
   public JwtInformation refreshToken(String refreshToken) {
-    // 1. 서명, 만료 확인 + 레지스트리에 살아 있는 토큰인지 확인
-    if (!jwtTokenProvider.validateRefreshToken(refreshToken)
-    || !jwtRegistry.hasActiveJwtInformationByRefreshToken(refreshToken)) {
-      throw new InvalidTokenException();
+    // Validate refresh token
+    if (!tokenProvider.validateRefreshToken(refreshToken)
+        || !jwtRegistry.hasActiveJwtInformationByRefreshToken(refreshToken)) {
+      log.error("Invalid or expired refresh token: {}", refreshToken);
+      throw new DiscodeitException(ErrorCode.INVALID_TOKEN);
     }
-    // 2. 최신 사용자 정보로 새 토큰 발급
-    String username = jwtTokenProvider.getUsernameFromToken(refreshToken);
-    DiscodeitUserDetails userDetails = (DiscodeitUserDetails) userDetailsService.loadUserByUsername(username);
-    String newAccessToken = jwtTokenProvider.generateAccessToken(userDetails);
-    String newRefreshToken = jwtTokenProvider.generateRefreshToken(userDetails);
 
-    // 3. Rotation: 기존 토큰을 새 토큰으로 교체 -> 이전 리프레시 토큰은 더 이상 못 씀
-    JwtInformation newJwtInformation = new JwtInformation(userDetails.getUserDto(), newAccessToken, newRefreshToken);
-    jwtRegistry.rotateJwtInformation(refreshToken, newJwtInformation);
+    String username = tokenProvider.getUsernameFromToken(refreshToken);
+    UserDetails userDetails = userDetailsService.loadUserByUsername(username);
 
-    log.debug("토큰 재발급 완료: username={}", username);
-    return newJwtInformation;
+    if (!(userDetails instanceof DiscodeitUserDetails discodeitUserDetails)) {
+      throw new DiscodeitException(ErrorCode.INVALID_USER_DETAILS);
+    }
+
+    try {
+      String newAccessToken = tokenProvider.generateAccessToken(discodeitUserDetails);
+      String newRefreshToken = tokenProvider.generateRefreshToken(discodeitUserDetails);
+      log.info("Access token refreshed for user: {}", username);
+
+      JwtInformation newJwtInformation = new JwtInformation(
+          discodeitUserDetails.getUserDto(),
+          newAccessToken,
+          newRefreshToken
+      );
+      jwtRegistry.rotateJwtInformation(
+          refreshToken,
+          newJwtInformation
+      );
+
+      return newJwtInformation;
+
+    } catch (JOSEException e) {
+      log.error("Failed to generate new tokens for user: {}", username, e);
+      throw new DiscodeitException(ErrorCode.INTERNAL_SERVER_ERROR, e);
+    }
   }
-
 }
