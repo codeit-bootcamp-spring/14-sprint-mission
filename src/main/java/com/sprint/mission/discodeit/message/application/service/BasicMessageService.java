@@ -77,13 +77,16 @@ public class BasicMessageService implements MessageService {
         .map(channelInfo -> channelInfo.name())
         .orElse(null);
 
+    MessageDto messageDto = messageMapper.toDto(target, attachments, author);
+
     eventPublisher.publishEvent(new MessageCreatedEvent(
         target.getId(),
         channelId,
         channelName,
         authorId,
         author != null ? author.username() : null,
-        target.getContent()
+        target.getContent(),
+        messageDto
     ));
     return messageMapper.toDto(target, attachments, resolveAuthor(target.getAuthorId()));
   }

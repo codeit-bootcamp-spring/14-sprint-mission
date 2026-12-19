@@ -24,6 +24,10 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     public void configureMessageBroker(MessageBrokerRegistry config) {
         /* /sub 으로 들어오는 요청을 브로커가 잡음
             다른사람이 보낸 메시지를 받는 다는거임 (이벤트 리스너)
+
+            심플브로커의 역할이 두개
+            1. 채널에 입장하는 얘들을 메모리에 리스트로 만들어서 구독자로 관리
+            2. 메시지가 전송되면 구독자들한테 메시지 쏨
          */
         config.enableSimpleBroker("/sub")
             .setHeartbeatValue(new long[]{10000, 10000})

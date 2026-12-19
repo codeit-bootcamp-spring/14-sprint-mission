@@ -66,6 +66,8 @@ public class SecurityConfig {
       /* 프론트앤드 */
       auth.requestMatchers("/", "/index.html", "/assets/**", "/favicon.ico").permitAll();
       auth.requestMatchers("/*.js", "/*.css", "/*.png", "/*.svg").permitAll();
+      /* 웹소켓 연결 허용 */
+      auth.requestMatchers("/ws/**").permitAll();
       /* 그외 나머지는 인증이 필요함 */
       auth.anyRequest().authenticated();
     });
