@@ -5,7 +5,7 @@ plugins {
 }
 
 group = 'com.sprint.mission'
-version = '2.2-M11'
+화version = '3.0-M12'
 
 springBoot {
 	buildInfo()
