@@ -17,7 +17,6 @@ import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.event.EventListener;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
@@ -30,7 +29,6 @@ public class SseEventListener {
     private final SseService sseService;
     private final UserQueryApi userQueryApi;
 
-    @Async("ioTaskExecutor")
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void on(NotificationCreatedEvent notificationCreatedEvent) {
         sseService.send(
@@ -40,25 +38,21 @@ public class SseEventListener {
         );
     }
 
-    @Async("ioTaskExecutor")
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void on(BinaryContentUpdatedEvent event) {
         sseService.broadcast("binaryContents.updated", event.binaryContentDto());
     }
 
-    @Async("ioTaskExecutor")
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void on(ChannelCreatedEvent event) {
         sendChannelEvent("channels.created", event.channelDto());
     }
 
-    @Async("ioTaskExecutor")
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void on(ChannelUpdatedEvent event) {
         sendChannelEvent("channels.updated", event.channelDto());
     }
 
-    @Async("ioTaskExecutor")
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void on(ChannelDeletedEvent event) {
         sendChannelEvent("channels.deleted", event.channelDto());
