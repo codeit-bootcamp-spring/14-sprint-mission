@@ -74,6 +74,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/csrf-token", "/api/auth/login", "/api/auth/logout", "/api/auth/refresh").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/users").permitAll()
                         .requestMatchers("/api/**").authenticated()
+                        .requestMatchers("/ws/**").permitAll()
+                        .requestMatchers("/pub/**", "/sub/**").authenticated()
                         .requestMatchers("/", "/index.html", "/favicon.ico", "/assets/**").permitAll()
                         .anyRequest().hasRole("ADMIN")
                 )
