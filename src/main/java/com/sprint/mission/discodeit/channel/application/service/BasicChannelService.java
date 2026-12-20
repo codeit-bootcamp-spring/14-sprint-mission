@@ -1,6 +1,9 @@
 package com.sprint.mission.discodeit.channel.application.service;
 
 import com.sprint.mission.discodeit.channel.api.ChannelInfo;
+import com.sprint.mission.discodeit.channel.api.event.ChannelCreatedEvent;
+import com.sprint.mission.discodeit.channel.api.event.ChannelDeletedEvent;
+import com.sprint.mission.discodeit.channel.api.event.ChannelUpdatedEvent;
 import com.sprint.mission.discodeit.channel.application.mapper.ChannelMapper;
 import com.sprint.mission.discodeit.channel.domain.Channel;
 import com.sprint.mission.discodeit.channel.domain.ChannelRepository;
@@ -25,6 +28,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,8 +44,10 @@ public class BasicChannelService implements ChannelService {
   private final MessageQueryApi messageQueryApi;
   private final MessageCommandApi messageCommandApi;
   private final ChannelMapper channelMapper;
+  private final ApplicationEventPublisher eventPublisher;
 
   @Override
+  @Transactional
   @CacheEvict(cacheNames = "channels", allEntries = true)
   @PreAuthorize("hasRole('CHANNEL_MANAGER')")
   public ChannelDto create(PublicChannelCreateRequest request) {
@@ -51,7 +57,9 @@ public class BasicChannelService implements ChannelService {
     Channel channel = new Channel(ChannelType.PUBLIC, name, description);
 
     Channel newChannel = channelRepository.save(channel);
-    return toDto(newChannel);
+    ChannelDto channelDto = toDto(newChannel);
+    eventPublisher.publishEvent(new ChannelCreatedEvent(channelDto));
+    return channelDto;
   }
 
   @Override
@@ -69,7 +77,9 @@ public class BasicChannelService implements ChannelService {
       );
     });
 
-    return toDto(createdChannel);
+    ChannelDto channelDto = toDto(createdChannel);
+    eventPublisher.publishEvent(new ChannelCreatedEvent(channelDto));
+    return channelDto;
   }
 
   @Override
@@ -122,7 +132,9 @@ public class BasicChannelService implements ChannelService {
       throw new PrivateChannelUpdateException(channelId);
     }
     channel.update(newName, newDescription);
-    return toDto(channel);
+    ChannelDto channelDto = toDto(channel);
+    eventPublisher.publishEvent(new ChannelUpdatedEvent(channelDto));
+    return channelDto;
   }
 
   @Override
@@ -133,10 +145,12 @@ public class BasicChannelService implements ChannelService {
     log.info("채널 삭제 요청 - 채널아이디: {}", channelId);
     Channel channel = channelRepository.findById(channelId)
         .orElseThrow(() -> new ChannelNotFoundException(channelId));
+    ChannelDto deletedChannelDto = toDto(channel);
 
     messageCommandApi.deleteAllByChannelId(channel.getId());
     readStatusRepository.deleteAllByChannelId(channel.getId());
     channelRepository.deleteById(channelId);
+    eventPublisher.publishEvent(new ChannelDeletedEvent(deletedChannelDto));
   }
 
   private ChannelDto toDto(Channel channel) {

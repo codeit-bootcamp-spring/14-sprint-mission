@@ -14,4 +14,8 @@ public record ChannelDto(
     List<UUID> participantIds,
     Instant lastMessageAt
 ) {
+
+  public boolean isPrivate() {
+    return type == ChannelType.PRIVATE;
+  }
 }
