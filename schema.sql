@@ -1,10 +1,12 @@
 CREATE TABLE binary_content (
     id UUID PRIMARY KEY,
     created_at TIMESTAMP(6) WITH TIME ZONE,
+    updated_at TIMESTAMP(6) WITH TIME ZONE,
     file_name VARCHAR(255),
     size BIGINT,
     content_type VARCHAR(100),
-    bytes BYTEA
+    bytes BYTEA,
+    status VARCHAR(20) NOT NULL
 );
 
 CREATE TABLE users (
@@ -48,7 +50,8 @@ CREATE TABLE read_status (
     updated_at TIMESTAMP(6) WITH TIME ZONE,
     user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     channel_id UUID NOT NULL REFERENCES channel(id) ON DELETE CASCADE,
-    last_read_at TIMESTAMP(6) WITH TIME ZONE
+    last_read_at TIMESTAMP(6) WITH TIME ZONE,
+    notification_enabled BOOLEAN NOT NULL
 );
 
 CREATE TABLE user_status (
@@ -57,4 +60,12 @@ CREATE TABLE user_status (
     updated_at TIMESTAMP(6) WITH TIME ZONE,
     user_id UUID NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
     last_active_at TIMESTAMP(6) WITH TIME ZONE
+);
+
+CREATE TABLE notifications (
+    id UUID PRIMARY KEY,
+    created_at TIMESTAMP(6) WITH TIME ZONE,
+    receiver_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    title VARCHAR(255) NOT NULL,
+    content VARCHAR(255)
 );
