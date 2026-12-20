@@ -66,4 +66,4 @@ logging:
   level:
     root: info
 sse:
-  timeout: 1000L * 60 * 30
+  timeout: 1800000
