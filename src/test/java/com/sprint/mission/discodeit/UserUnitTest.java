@@ -28,6 +28,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 @ExtendWith(MockitoExtension.class)
@@ -44,6 +45,8 @@ public class UserUnitTest {
   private UserSessionApi userSessionApi;
   @Mock
   private PasswordEncoder passwordEncoder;
+  @Mock
+  private ApplicationEventPublisher eventPublisher;
 
   private BasicUserService userService;
 
@@ -55,7 +58,8 @@ public class UserUnitTest {
         binaryContentCommandApi,
         new UserMapper(userSessionApi, binaryContentQueryApi),
         passwordEncoder,
-        userSessionApi
+        userSessionApi,
+        eventPublisher
     );
   }
 

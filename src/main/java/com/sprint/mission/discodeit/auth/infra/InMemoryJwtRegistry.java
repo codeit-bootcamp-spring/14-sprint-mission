@@ -1,13 +1,18 @@
 package com.sprint.mission.discodeit.auth.infra;
 
+import com.sprint.mission.discodeit.auth.api.event.UserOnlineStatusChangedEvent;
 import com.sprint.mission.discodeit.auth.domain.JwtInformation;
 import com.sprint.mission.discodeit.auth.domain.JwtRegistry;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Queue;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.atomic.AtomicBoolean;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -19,11 +24,16 @@ public class InMemoryJwtRegistry implements JwtRegistry {
   private final Map<UUID, Queue<JwtInformation>> origin = new ConcurrentHashMap<>();
   private final int maxActiveJwtCount = 1;
   private final JwtTokenProvider jwtTokenProvider;
+  private final ApplicationEventPublisher eventPublisher;
 
   @Override
   public void registerJwtInformation(JwtInformation jwtInformation) {
-    origin.compute(jwtInformation.getUserDto().id(), (key, queue) -> {
-      if (queue == null) {
+    UUID userId = jwtInformation.getUserDto().id();
+    AtomicBoolean wasOffline = new AtomicBoolean(false);
+
+    origin.compute(userId, (key, queue) -> {
+      if (queue == null || queue.isEmpty()) {
+        wasOffline.set(true);
         queue = new ConcurrentLinkedQueue<>();
       }
       while (queue.size() >= maxActiveJwtCount) {
@@ -32,11 +42,18 @@ public class InMemoryJwtRegistry implements JwtRegistry {
       queue.offer(jwtInformation);
       return queue;
     });
+
+    if (wasOffline.get()) {
+      eventPublisher.publishEvent(new UserOnlineStatusChangedEvent(userId, true));
+    }
   }
 
   @Override
   public void invalidateJwtInformationByUserId(UUID userId) {
-    origin.remove(userId);
+    Queue<JwtInformation> removed = origin.remove(userId);
+    if (removed != null && !removed.isEmpty()) {
+      eventPublisher.publishEvent(new UserOnlineStatusChangedEvent(userId, false));
+    }
   }
 
   @Override
@@ -76,10 +93,18 @@ public class InMemoryJwtRegistry implements JwtRegistry {
   @Scheduled(fixedDelay = 1000 * 60 * 5)
   @Override
   public void clearExpiredJwtInformation() {
+    List<UUID> expiredUserIds = new ArrayList<>();
     origin.keySet().forEach(userId -> origin.computeIfPresent(userId, (key, queue) -> {
       queue.removeIf(info -> !jwtTokenProvider.validateAccessToken(info.getAccessToken())
           && !jwtTokenProvider.validateRefreshToken(info.getRefreshToken()));
-      return queue.isEmpty() ? null : queue;
+      if (queue.isEmpty()) {
+        expiredUserIds.add(userId);
+        return null;
+      }
+      return queue;
     }));
+    expiredUserIds.forEach(userId ->
+        eventPublisher.publishEvent(new UserOnlineStatusChangedEvent(userId, false))
+    );
   }
 }

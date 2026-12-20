@@ -5,6 +5,9 @@ import com.sprint.mission.discodeit.binarycontent.api.BinaryContentCommandApi;
 import com.sprint.mission.discodeit.binarycontent.api.BinaryContentCreateCommand;
 import com.sprint.mission.discodeit.user.api.UserAuthInfo;
 import com.sprint.mission.discodeit.user.api.UserInfo;
+import com.sprint.mission.discodeit.user.api.event.UserCreatedEvent;
+import com.sprint.mission.discodeit.user.api.event.UserDeletedEvent;
+import com.sprint.mission.discodeit.user.api.event.UserUpdatedEvent;
 import com.sprint.mission.discodeit.user.application.mapper.UserMapper;
 import com.sprint.mission.discodeit.user.domain.Role;
 import com.sprint.mission.discodeit.user.web.dto.UserCreateRequest;
@@ -27,6 +30,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -43,6 +47,7 @@ public class BasicUserService implements UserService {
   private final UserMapper userMapper;
   private final PasswordEncoder passwordEncoder;
   private final UserSessionApi userSessionApi;
+  private final ApplicationEventPublisher eventPublisher;
 
   @Override
   @Transactional
@@ -68,7 +73,9 @@ public class BasicUserService implements UserService {
         new User(username, email, hashedPassword, profileId)
     );
     userStatusRepository.save(new UserStatus(createdUser.getId(), Instant.now()));
-    return userMapper.toDto(createdUser);
+    UserDto userDto = userMapper.toDto(createdUser);
+    eventPublisher.publishEvent(new UserCreatedEvent(userDto));
+    return userDto;
   }
 
   @Override
@@ -116,6 +123,7 @@ public class BasicUserService implements UserService {
     User user = userRepository.findById(userId)
         .orElseThrow(() -> new UserNotFoundException(userId));
     user.updateRole(newRole);
+    eventPublisher.publishEvent(new UserUpdatedEvent(userMapper.toDto(user)));
     return userMapper.toInfo(user);
   }
 
@@ -185,7 +193,9 @@ public class BasicUserService implements UserService {
     /* 트랜잭션 사용해서 컨텍스트내에서 기존값과 새로운값을 비교 <- dirty checking
      * 커밋시 dirty checking에서 값이 바뀌었따면 업데이트 쿼리 날림 <- .save() 생략가능 */
     user.update(newUsername, newEmail, hashedPassword, newProfileId);
-    return userMapper.toDto(user); // <- 이거 실행되고 커밋, db에 업데이트 쿼리 날림 @Transactional 덕분
+    UserDto userDto = userMapper.toDto(user);
+    eventPublisher.publishEvent(new UserUpdatedEvent(userDto));
+    return userDto; // <- 이거 실행되고 커밋, db에 업데이트 쿼리 날림 @Transactional 덕분
   }
 
   /* 안의 값이 boolean 판별되야함
@@ -198,6 +208,7 @@ public class BasicUserService implements UserService {
     log.info("유저 삭제 요청 - 삭제 대상 id: {}", userId);
     User user = userRepository.findById(userId)
         .orElseThrow(() -> new UserNotFoundException(userId));
+    UserDto deletedUserDto = userMapper.toDto(user);
 
     if (user.getProfileId() != null) {
       binaryContentCommandApi.delete(user.getProfileId());
@@ -206,5 +217,6 @@ public class BasicUserService implements UserService {
     userStatusRepository.deleteByUserId(userId);
     userRepository.deleteById(userId);
     userSessionApi.invalidate(userId);
+    eventPublisher.publishEvent(new UserDeletedEvent(deletedUserDto));
   }
 }
