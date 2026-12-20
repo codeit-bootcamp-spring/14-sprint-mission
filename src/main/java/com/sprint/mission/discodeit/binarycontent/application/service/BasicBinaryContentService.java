@@ -3,6 +3,7 @@ package com.sprint.mission.discodeit.binarycontent.application.service;
 import com.sprint.mission.discodeit.binarycontent.api.BinaryContentCreateCommand;
 import com.sprint.mission.discodeit.binarycontent.api.BinaryContentInfo;
 import com.sprint.mission.discodeit.binarycontent.api.event.BinaryContentCreatedEvent;
+import com.sprint.mission.discodeit.binarycontent.api.event.BinaryContentUpdatedEvent;
 import com.sprint.mission.discodeit.binarycontent.application.mapper.BinaryContentMapper;
 import com.sprint.mission.discodeit.binarycontent.domain.BinaryContent;
 import com.sprint.mission.discodeit.binarycontent.domain.BinaryContentRepository;
@@ -96,6 +97,8 @@ public class BasicBinaryContentService implements BinaryContentService {
         .orElseThrow(() -> new NoSuchElementException(
             "BinaryContent with id " + binaryContentId + " not found"));
     target.updateStatus(status);
-    return binaryContentMapper.toDto(target);
+    BinaryContentDto dto = binaryContentMapper.toDto(target);
+    eventPublisher.publishEvent(new BinaryContentUpdatedEvent(dto));
+    return dto;
   }
 }

@@ -1,6 +1,7 @@
 package com.sprint.mission.discodeit.sse.application.listener;
 
 
+import com.sprint.mission.discodeit.binarycontent.api.event.BinaryContentUpdatedEvent;
 import com.sprint.mission.discodeit.notification.api.NotificationCreatedEvent;
 import com.sprint.mission.discodeit.sse.application.service.SseService;
 import java.util.List;
@@ -26,5 +27,11 @@ public class SseEventListener {
             "notifications.created",
             notificationCreatedEvent.notificationDto()
         );
+    }
+
+    @Async("ioTaskExecutor")
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void on(BinaryContentUpdatedEvent event) {
+        sseService.broadcast("binaryContents.updated", event.binaryContentDto());
     }
 }
