@@ -45,7 +45,8 @@ public class BasicMessageService implements MessageService {
   private final ApplicationEventPublisher eventPublisher;
 
   @Override
-  @PreAuthorize("#messageCreateRequest.authorId() == principal.userDto.id()")
+  /* 웹소켓 통신을 위한 임시 비활성화 (추후 STOMP JWT 인증 인터셉터 적용 시 복구 예정) */
+  // @PreAuthorize("#messageCreateRequest.authorId() == principal.userDto.id()")
   @Transactional
   public MessageDto create(MessageCreateRequest messageCreateRequest,
       List<BinaryContentCreateCommand> binaryContentCreateCommands) {
