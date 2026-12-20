@@ -1,5 +1,6 @@
 package com.sprint.mission.discodeit.notification.application.service;
 
+import com.sprint.mission.discodeit.notification.api.NotificationCreatedEvent;
 import com.sprint.mission.discodeit.notification.application.mapper.NotificationMapper;
 import com.sprint.mission.discodeit.notification.domain.Notification;
 import com.sprint.mission.discodeit.notification.domain.NotificationRepository;
@@ -11,6 +12,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -23,6 +25,7 @@ public class BasicNotificationService implements NotificationService {
 
     private final NotificationRepository notificationRepository;
     private final NotificationMapper notificationMapper;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Override
     @Cacheable(cacheNames = "notifications", key = "#receiverId")
@@ -54,6 +57,8 @@ public class BasicNotificationService implements NotificationService {
     public NotificationDto create(UUID receiverId, String title, String content) {
         Notification notification = new Notification(receiverId, title, content);
         notificationRepository.save(notification);
-        return notificationMapper.toDto(notification);
+        NotificationDto notificationDto = notificationMapper.toDto(notification);
+        eventPublisher.publishEvent(new NotificationCreatedEvent(notificationDto));
+        return notificationDto;
     }
 }
