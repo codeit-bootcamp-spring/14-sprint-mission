@@ -18,7 +18,9 @@ public class CacheConfig {
     @Bean
     RedisCacheConfiguration redisCacheConfiguration(ObjectMapper objectMapper) {
         BasicPolymorphicTypeValidator validator = BasicPolymorphicTypeValidator.builder()
-                .allowIfSubType("com.sprint.*.in.dto.")
+                .allowIfSubType("com.sprint.mission.discodeit.core.application.channel.port.in.dto.response.")
+                .allowIfSubType("com.sprint.mission.discodeit.core.application.user.port.in.dto.response.")
+                .allowIfSubType("com.sprint.mission.discodeit.core.application.binarycontent.port.in.dto.response.")
                 .allowIfSubType("java.util.")
                 .allowIfSubType("java.time.")
                 .allowIfSubType(Enum.class)
