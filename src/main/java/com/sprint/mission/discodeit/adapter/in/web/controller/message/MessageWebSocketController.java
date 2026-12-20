@@ -16,7 +16,7 @@ public class MessageWebSocketController {
 
     private final MessageUseCase useCase;
 
-    @MessageMapping("/message")
+    @MessageMapping("/messages")
     public MessageResponseDto createMessage(@Valid MessageCreateRequest request) {
         return MessageResponseDto.from(
                 useCase.createMessage(

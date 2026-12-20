@@ -67,15 +67,14 @@ public class MessageApplication implements MessageUseCase {
                 .map(User::getId)
                 .toList();
 
+        MessageResult result = messageResultAssembler.toResult(created);
         messageEventPublisher.publish(MessageCreatedEvent.of(
                 receiverIds,
-                channelId,
-                user.getUsername(),
                 channel.getName(),
-                created.getContent()
+                result
         ));
         publishBinaryContentCreatedEvents(createFileCommands, createdAttachments);
-        return messageResultAssembler.toResult(created);
+        return result;
     }
 
     private void publishBinaryContentCreatedEvents(List<CreateBinaryContentCommand> createFileCommands, List<BinaryContent> createdAttachments) {

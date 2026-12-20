@@ -29,4 +29,8 @@ public record MessageResult(UUID id,
                         .toList()
         );
     }
+
+    public String authorName() {
+        return author.username();
+    }
 }

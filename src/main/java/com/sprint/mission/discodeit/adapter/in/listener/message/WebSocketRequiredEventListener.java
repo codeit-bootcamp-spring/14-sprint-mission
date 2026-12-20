@@ -1,5 +1,6 @@
 package com.sprint.mission.discodeit.adapter.in.listener.message;
 
+import com.sprint.mission.discodeit.adapter.in.web.controller.message.dto.MessageResponseDto;
 import com.sprint.mission.discodeit.core.domain.message.MessageCreatedEvent;
 import lombok.RequiredArgsConstructor;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
@@ -15,6 +16,6 @@ public class WebSocketRequiredEventListener {
     @TransactionalEventListener
     public void handleMessage(MessageCreatedEvent event) {
         String destination = "/sub/channels.%s.messages".formatted(event.channelId());
-        messagingTemplate.convertAndSend(destination, event.content());
+        messagingTemplate.convertAndSend(destination, MessageResponseDto.from(event.message()));
     }
 }

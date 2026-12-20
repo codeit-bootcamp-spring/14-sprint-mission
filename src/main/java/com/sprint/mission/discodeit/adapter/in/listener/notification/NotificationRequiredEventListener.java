@@ -31,7 +31,7 @@ public class NotificationRequiredEventListener {
     @KafkaListener(topics = MESSAGE_CREATED_TOPIC)
     public void onMessageCreatedEvent(String kafkaEvent) {
         processEvent(MESSAGE_CREATED_TOPIC, kafkaEvent, MessageCreatedEvent.class, event -> {
-            String title = String.format("%s (#%s)", event.senderName(), event.channelName());
+            String title = String.format("%s (#%s)", event.authorName(), event.channelName());
             String content = event.content();
             return useCase.createMessageNotifications(event.receiverIds(), event.channelId(), title, content);
         });
