@@ -11,14 +11,26 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class SseMessageRepository {
 
+    private static final int MAX_SIZE = 1000;
+
     /* 이벤트 적재하는 이벤트 큐, 순서가있다. */
     private final ConcurrentLinkedDeque<UUID> eventIdQueue = new ConcurrentLinkedDeque<>();
     /* 이벤트 객체를 저장하는 맵 */
     private final Map<UUID, SseMessage> messages = new ConcurrentHashMap<>();
 
     public SseMessage save(SseMessage sseMessage) {
-        eventIdQueue.add(sseMessage.getEventId());
-        messages.put(sseMessage.getEventId(), sseMessage);
+        UUID eventId = sseMessage.getEventId();
+        messages.put(eventId, sseMessage);
+        eventIdQueue.addLast(eventId);
+
+        while (messages.size() > MAX_SIZE) {
+            UUID oldestEventId = eventIdQueue.pollFirst();
+            if (oldestEventId == null) {
+                break;
+            }
+            messages.remove(oldestEventId);
+        }
+
         return sseMessage;
     }
 
