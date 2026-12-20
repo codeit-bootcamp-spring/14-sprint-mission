@@ -14,6 +14,8 @@ spring:
     driver-class-name: org.postgresql.Driver
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
+  jpa:
+    open-in-view: false
   cache:
     type: caffeine
     cache-names:
@@ -63,3 +65,5 @@ info:
 logging:
   level:
     root: info
+sse:
+  timeout: 1000L * 60 * 30
