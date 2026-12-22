@@ -18,6 +18,7 @@ public class S3config {
         @Value("${discodeit.storage.s3.access-key}") String accessKey,
         @Value("${discodeit.storage.s3.secret-key}") String secretKey,
         @Value("${discodeit.storage.s3.region}") String region) {
+
         return S3Client.builder()
             .region(Region.of(region))
             .credentialsProvider(StaticCredentialsProvider.create(
