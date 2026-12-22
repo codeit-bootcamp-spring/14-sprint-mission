@@ -35,7 +35,7 @@ public class ReadStatusAppService implements ReadStatusRegister, ReadStatusModif
   public ReadStatusDto modify(UUID readStatusId, ReadStatusUpdateRequest readStatusUpdateRequest) {
     ReadStatus readStatus = readStatusEntityFinder.getEntityById(readStatusId);
     ReadStatus updated = readStatusCommand.update(readStatus,
-        readStatusUpdateRequest.newLastReadAt());
+        readStatusUpdateRequest.newLastReadAt(), readStatusUpdateRequest.notificationCheck());
     return readStatusMapper.toDto(updated);
   }
 

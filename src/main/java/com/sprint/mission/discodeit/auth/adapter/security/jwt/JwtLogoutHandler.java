@@ -26,6 +26,6 @@ public class JwtLogoutHandler implements LogoutHandler {
       jwtRegistry.invalidateJwtInformationByRefreshToken(cookie.getValue());
     }
 
-    cookieWriter.clearRefreshToken(request, response);
+    cookieWriter.clearRefreshToken(response);
   }
 }

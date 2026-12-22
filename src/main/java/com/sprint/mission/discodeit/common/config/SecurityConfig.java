@@ -10,6 +10,7 @@ import com.sprint.mission.discodeit.auth.application.provided.JwtRegistry;
 import com.sprint.mission.discodeit.user.domain.Role;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.hierarchicalroles.RoleHierarchy;
@@ -42,6 +43,7 @@ public class SecurityConfig {
    * */
 
   @Bean
+  @Order(2)
   public SecurityFilterChain filterChain(
       HttpSecurity http,
       JwtCustomSuccessHandler successHandler,
@@ -66,11 +68,24 @@ public class SecurityConfig {
     );
 
     http.authorizeHttpRequests(auth ->
-            auth.requestMatchers(HttpMethod.GET, "/api/auth/csrf-token").permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/users", "/api/auth/login", "/api/auth/logout",
+            auth.requestMatchers(HttpMethod.GET,
+                    "/",
+                    "/index.html",
+                    "/favicon.ico",
+                    "/assets/**",
+                    "/api/auth/csrf-token")
+                .permitAll()
+                .requestMatchers(HttpMethod.POST,
+                    "/api/users",
+                    "/api/auth/login",
+                    "/api/auth/logout",
                     "/api/auth/refresh")
                 .permitAll()
-                .requestMatchers("/api/**").authenticated().anyRequest().permitAll())
+                .requestMatchers("/actuator/**")
+                .hasRole("ADMIN")
+                .requestMatchers("/api/**")
+                .authenticated()
+                .anyRequest().denyAll())
         .exceptionHandling(e -> e.defaultAuthenticationEntryPointFor(
             new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED),
             PathPatternRequestMatcher.withDefaults().matcher("/api/**")));

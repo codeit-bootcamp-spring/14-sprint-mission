@@ -13,6 +13,7 @@ import com.sprint.mission.discodeit.message.application.provided.command.Message
 import com.sprint.mission.discodeit.message.application.provided.command.ModifyMessageCommand;
 import com.sprint.mission.discodeit.message.application.provided.command.RegisterMessageCommand;
 import com.sprint.mission.discodeit.message.application.provided.query.MessageFinder;
+import io.micrometer.core.annotation.Timed;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -41,6 +42,7 @@ public class MessageApiController {
   private final MessageModifier messageModifier;
   private final BinaryContentRequestMapper binaryContentRequestMapper;
 
+  @Timed("message.create.async")
   @RequestMapping(method = RequestMethod.POST, consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
   public ResponseEntity<MessageDto> createMessage(
       @RequestPart("messageCreateRequest") MessageCreateRequest request,

@@ -2,7 +2,6 @@ package com.sprint.mission.discodeit.binarycontent.adapter.storage;
 
 import com.sprint.mission.discodeit.binarycontent.application.dto.BinaryContentDto;
 import com.sprint.mission.discodeit.binarycontent.application.required.BinaryContentStorage;
-import com.sprint.mission.discodeit.common.DeletionEvent;
 import jakarta.annotation.PostConstruct;
 import java.io.IOException;
 import java.io.InputStream;
@@ -23,8 +22,6 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.event.TransactionPhase;
-import org.springframework.transaction.event.TransactionalEventListener;
 
 @Component
 @ConditionalOnProperty(
@@ -57,6 +54,8 @@ public class LocalBinaryContentStorage implements BinaryContentStorage {
   public UUID put(UUID id, byte[] bytes) {
     Path path = resolvePath(id);
     try {
+      log.info("파일 업로드 시작 id={}", id);
+
       Files.write(
           path,
           bytes,
@@ -64,6 +63,7 @@ public class LocalBinaryContentStorage implements BinaryContentStorage {
           StandardOpenOption.TRUNCATE_EXISTING,
           StandardOpenOption.WRITE
       );
+      log.info("파일 업로드 완료 id={}", id);
       return id;
     } catch (IOException e) {
       throw new UncheckedIOException(e);
@@ -104,9 +104,8 @@ public class LocalBinaryContentStorage implements BinaryContentStorage {
   }
 
   @Override
-  @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-  public void handle(DeletionEvent<List<UUID>> deletionEvent) {
-    deleteFiles(deletionEvent.getValue());
+  public void deleteAll(List<UUID> ids) {
+    deleteFiles(ids);
   }
 
 
