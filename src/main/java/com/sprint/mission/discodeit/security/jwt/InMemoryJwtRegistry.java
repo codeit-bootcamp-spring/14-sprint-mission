@@ -8,8 +8,8 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import lombok.RequiredArgsConstructor;
-import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.cache.annotation.CacheEvict;
 
 
 @RequiredArgsConstructor
@@ -23,7 +23,7 @@ public class InMemoryJwtRegistry implements JwtRegistry {
   private final int maxActiveJwtCount;
   private final JwtTokenProvider jwtTokenProvider;
 
-  @CacheEvict(cacheNames = {"users", "channels"}, allEntries = true)
+  @CacheEvict(value = "users", key = "'all'")
   @Override
   public void registerJwtInformation(JwtInformation jwtInformation) {
     origin.compute(jwtInformation.getUserDto().id(), (key, queue) -> {
@@ -49,7 +49,7 @@ public class InMemoryJwtRegistry implements JwtRegistry {
     });
   }
 
-  @CacheEvict(cacheNames = {"users", "channels"}, allEntries = true)
+  @CacheEvict(value = "users", key = "'all'")
   @Override
   public void invalidateJwtInformationByUserId(UUID userId) {
     origin.computeIfPresent(userId, (key, queue) -> {
@@ -99,7 +99,6 @@ public class InMemoryJwtRegistry implements JwtRegistry {
     });
   }
 
-  @CacheEvict(cacheNames = {"users", "channels"}, allEntries = true)
   @Scheduled(fixedDelay = 1000 * 60 * 5)
   @Override
   public void clearExpiredJwtInformation() {

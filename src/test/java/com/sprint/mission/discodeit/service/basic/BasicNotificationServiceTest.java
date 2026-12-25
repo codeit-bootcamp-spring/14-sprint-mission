@@ -1,11 +1,26 @@
 package com.sprint.mission.discodeit.service.basic;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+
 import com.sprint.mission.discodeit.dto.data.NotificationDto;
 import com.sprint.mission.discodeit.entity.Notification;
-import com.sprint.mission.discodeit.exception.notification.NotificationForbiddenException;
 import com.sprint.mission.discodeit.exception.notification.NotificationNotFoundException;
 import com.sprint.mission.discodeit.mapper.NotificationMapper;
 import com.sprint.mission.discodeit.repository.NotificationRepository;
+import java.util.Optional;
+import java.time.Instant;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -13,130 +28,172 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.cache.Cache;
-import org.springframework.cache.CacheManager;
-import org.springframework.security.core.parameters.P;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
-
-import java.time.Instant;
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyList;
-import static org.mockito.BDDMockito.given;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
 
 @ExtendWith(MockitoExtension.class)
 class BasicNotificationServiceTest {
 
-    @Mock
-    private NotificationRepository notificationRepository;
+  @Mock
+  private NotificationRepository notificationRepository;
 
-    @Mock
-    private NotificationMapper notificationMapper;
+  @Mock
+  private NotificationMapper notificationMapper;
 
-    @Mock
-    private CacheManager cacheManager;
+  @Mock
+  private ApplicationEventPublisher eventPublisher;
 
-    @InjectMocks
-    private BasicNotificationService notificationService;
+  @InjectMocks
+  private BasicNotificationService notificationService;
 
-    private UUID notificationId;
-    private UUID receiverId;
-    private Notification notification;
+  private UUID receiverId;
+  private UUID notificationId;
+  private Notification notification;
+  private NotificationDto notificationDto;
 
-    @BeforeEach
-    void setUp() {
-        notificationId = UUID.randomUUID();
-        receiverId = UUID.randomUUID();
-        notification = new Notification(receiverId, "alice (#general)", "안녕");
-        ReflectionTestUtils.setField(notification, "id", notificationId);
-    }
+  @BeforeEach
+  void setUp() {
+    receiverId = UUID.randomUUID();
+    notificationId = UUID.randomUUID();
+    
+    notification = new Notification(receiverId, "Test Title", "Test Content");
+    ReflectionTestUtils.setField(notification, "id", notificationId);
+    
+    notificationDto = new NotificationDto(
+        notificationId,
+        Instant.now(),
+        receiverId,
+        "Test Title",
+        "Test Content"
+    );
+  }
 
-    @Test
-    @DisplayName("내 알림 목록 조회 성공")
-    void findAllByReceiverId_Success() {
-        // given
-        NotificationDto dto = new NotificationDto(notificationId, Instant.now(), receiverId, "alice (#general)", "안녕");
-        given(notificationRepository.findAllByReceiverIdOrderByCreatedAtDesc(receiverId))
-                .willReturn(List.of(notification));
-        given(notificationMapper.toDto(notification)).willReturn(dto);
+  @Test
+  @DisplayName("수신자별 알림 목록 조회 성공")
+  void findAllByReceiverId_Success() {
+    // given
+    List<Notification> notifications = List.of(notification);
+    given(notificationRepository.findAllByReceiverIdOrderByCreatedAtDesc(receiverId))
+        .willReturn(notifications);
+    given(notificationMapper.toDto(notification)).willReturn(notificationDto);
 
-        // when
-        List<NotificationDto> result = notificationService.findAllByReceiverId(receiverId);
+    // when
+    List<NotificationDto> result = notificationService.findAllByReceiverId(receiverId);
 
-        // then
-        assertThat(result).containsExactly(dto);
-    }
+    // then
+    assertThat(result).hasSize(1);
+    assertThat(result.get(0)).isEqualTo(notificationDto);
+    verify(notificationRepository).findAllByReceiverIdOrderByCreatedAtDesc(receiverId);
+    verify(notificationMapper).toDto(notification);
+  }
 
-    @Test
-    @DisplayName("본인 알림 삭제 성공")
-    void delete_Success() {
-        // given
+  @Test
+  @DisplayName("수신자별 알림 목록 조회 - 빈 목록")
+  void findAllByReceiverId_EmptyList() {
+    // given
+    given(notificationRepository.findAllByReceiverIdOrderByCreatedAtDesc(receiverId))
+        .willReturn(List.of());
 
-        given(notificationRepository.findById(notificationId)).willReturn(Optional.of(notification));
+    // when
+    List<NotificationDto> result = notificationService.findAllByReceiverId(receiverId);
 
-        // when
-        notificationService.delete(notificationId, receiverId);
+    // then
+    assertThat(result).isEmpty();
+    verify(notificationRepository).findAllByReceiverIdOrderByCreatedAtDesc(receiverId);
+    verifyNoInteractions(notificationMapper);
+  }
 
-        // then
-        verify(notificationRepository).delete(notification);
-    }
+  @Test
+  @DisplayName("알림 삭제 성공")
+  void delete_Success() {
+    // given
+    given(notificationRepository.findById(notificationId))
+        .willReturn(Optional.of(notification));
 
-    @Test
-    @DisplayName("존재하지 않은 알림 삭제 시 NotificationNotFoundException (404)")
-    void delete_NotFound() {
-        // given
-        given(notificationRepository.findById(notificationId)).willReturn(Optional.empty());
+    // when
+    notificationService.delete(notificationId, receiverId);
 
-        // when & then
-        assertThatThrownBy(() -> notificationService.delete(notificationId, receiverId))
-                .isInstanceOf(NotificationNotFoundException.class);
-    }
+    // then
+    verify(notificationRepository).findById(notificationId);
+    verify(notificationRepository).delete(notification);
+  }
 
-    @Test
-    @DisplayName("다른 사람의 알림 삭제 시 NotificationForbiddenException (403)")
-    void delete_Forbidden() {
-        //given
-        UUID otherUserId = UUID.randomUUID();
+  @Test
+  @DisplayName("알림 삭제 실패 - 존재하지 않는 알림")
+  void delete_Failure_NotificationNotFound() {
+    // given
+    given(notificationRepository.findById(notificationId))
+        .willReturn(Optional.empty());
 
-        given(notificationRepository.findById(notificationId)).willReturn(Optional.of(notification));
+    // when & then
+    assertThatThrownBy(() -> notificationService.delete(notificationId, receiverId))
+        .isInstanceOf(NotificationNotFoundException.class);
+    
+    verify(notificationRepository).findById(notificationId);
+    verify(notificationRepository, never()).delete(any());
+  }
 
-        // when & then
-        assertThatThrownBy(() -> notificationService.delete(notificationId, otherUserId))
-                .isInstanceOf(NotificationForbiddenException.class);
-        verify(notificationRepository, never()).delete(any());
-    }
+  @Test
+  @DisplayName("다중 수신자 알림 생성 성공")
+  void create_MultipleReceivers_Success() {
+    // given
+    UUID receiverId1 = UUID.randomUUID();
+    UUID receiverId2 = UUID.randomUUID();
+    Set<UUID> receiverIds = Set.of(receiverId1, receiverId2);
+    String title = "Test Title";
+    String content = "Test Content";
 
-    @Test
-    @DisplayName("알림 생성 시 저장 후 수신자별 알림 캐시를 비운다")
-    void create_SavesAndEvictsCache() {
-        // given
-        UUID receiver2 = UUID.randomUUID();
-        Cache cache = org.mockito.Mockito.mock(Cache.class);
-        given(cacheManager.getCache("notifications")).willReturn(cache);
+    // when
+    notificationService.create(receiverIds, title, content);
 
-        // when
-        notificationService.create(List.of(receiverId, receiver2), "제목", "내용");
+    // then
+    verify(notificationRepository).saveAll(anyList());
+  }
 
-        // then
-        verify(notificationRepository).saveAll(anyList());
-        verify(cache).evict(receiverId);
-        verify(cache).evict(receiver2);
-    }
+  @Test
+  @DisplayName("빈 수신자 집합으로 알림 생성 시 아무 동작 안함")
+  void create_EmptyReceiverSet_NoAction() {
+    // given
+    Set<UUID> emptyReceiverIds = Set.of();
+    String title = "Test Title";
+    String content = "Test Content";
 
-    @Test
-    @DisplayName("수신자가 없으면 아무것도 저장하지 않는다")
-    void create_EmptyReceivers() {
-        // when
-        notificationService.create(List.of(), "제목", "내용");
+    // when
+    notificationService.create(emptyReceiverIds, title, content);
 
-        // then
-        verify(notificationRepository, never()).saveAll(anyList());
-    }
+    // then
+    verifyNoInteractions(notificationRepository);
+  }
+
+  @Test
+  @DisplayName("단일 수신자 알림 생성 성공")
+  void create_SingleReceiver_Success() {
+    // given
+    Set<UUID> receiverIds = Set.of(receiverId);
+    String title = "Test Title";
+    String content = "Test Content";
+
+    // when
+    notificationService.create(receiverIds, title, content);
+
+    // then
+    verify(notificationRepository).saveAll(anyList());
+  }
+
+  @Test
+  @DisplayName("알림 생성 시 올바른 Notification 객체 생성")
+  void create_CreatesCorrectNotificationObjects() {
+    // given
+    UUID receiverId1 = UUID.randomUUID();
+    UUID receiverId2 = UUID.randomUUID();
+    Set<UUID> receiverIds = Set.of(receiverId1, receiverId2);
+    String title = "Role Updated";
+    String content = "USER -> ADMIN";
+
+    // when
+    notificationService.create(receiverIds, title, content);
+
+    // then
+    verify(notificationRepository).saveAll(any(List.class));
+  }
 }

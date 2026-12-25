@@ -32,6 +32,7 @@ public class ReadStatus extends BaseUpdatableEntity {
   private Channel channel;
   @Column(columnDefinition = "timestamp with time zone", nullable = false)
   private Instant lastReadAt;
+
   @Column(nullable = false)
   private boolean notificationEnabled;
 
@@ -39,19 +40,15 @@ public class ReadStatus extends BaseUpdatableEntity {
     this.user = user;
     this.channel = channel;
     this.lastReadAt = lastReadAt;
-    // PRIVATE 채널은 기본적으로 알림 ON, PUBLIC 채널은 OFF
-    this.notificationEnabled = channel.getType() == ChannelType.PRIVATE;
+    this.notificationEnabled = channel.getType().equals(ChannelType.PRIVATE);
   }
 
-  public void update(Instant newLastReadAt) {
+  public void update(Instant newLastReadAt, Boolean notificationEnabled) {
     if (newLastReadAt != null && !newLastReadAt.equals(this.lastReadAt)) {
       this.lastReadAt = newLastReadAt;
     }
-  }
-
-  public void updateNotificationEnabled(Boolean newNotificationEnabled) {
-    if (newNotificationEnabled != null) {
-      this.notificationEnabled = newNotificationEnabled;
+    if (notificationEnabled != null) {
+      this.notificationEnabled = notificationEnabled;
     }
   }
 }

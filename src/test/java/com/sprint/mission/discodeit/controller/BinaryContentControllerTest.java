@@ -7,10 +7,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.sprint.mission.discodeit.entity.BinaryContent;
-import com.sprint.mission.discodeit.entity.BinaryContentStatus;
 import tools.jackson.databind.ObjectMapper;
 import com.sprint.mission.discodeit.dto.data.BinaryContentDto;
+import com.sprint.mission.discodeit.entity.BinaryContentStatus;
 import com.sprint.mission.discodeit.exception.binarycontent.BinaryContentNotFoundException;
 import com.sprint.mission.discodeit.service.BinaryContentService;
 import com.sprint.mission.discodeit.storage.BinaryContentStorage;
@@ -59,7 +58,7 @@ class BinaryContentControllerTest {
         "test.jpg",
         10240L,
         MediaType.IMAGE_JPEG_VALUE,
-            BinaryContentStatus.SUCCESS
+        BinaryContentStatus.SUCCESS
     );
 
     given(binaryContentService.find(binaryContentId)).willReturn(binaryContent);
@@ -126,7 +125,7 @@ class BinaryContentControllerTest {
         "test.jpg",
         10240L,
         MediaType.IMAGE_JPEG_VALUE,
-            BinaryContentStatus.SUCCESS
+        BinaryContentStatus.SUCCESS
     );
 
     given(binaryContentService.find(binaryContentId)).willReturn(binaryContent);
