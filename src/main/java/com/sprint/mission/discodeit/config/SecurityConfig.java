@@ -1,5 +1,6 @@
 package com.sprint.mission.discodeit.config;
 
+import jakarta.servlet.DispatcherType;
 import tools.jackson.databind.ObjectMapper;
 import com.sprint.mission.discodeit.entity.Role;
 import com.sprint.mission.discodeit.security.Http403ForbiddenAccessDeniedHandler;
@@ -71,6 +72,7 @@ public class SecurityConfig {
                 new HttpStatusReturningLogoutSuccessHandler(HttpStatus.NO_CONTENT))
         )
         .authorizeHttpRequests(auth -> auth
+                .dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll()
             .requestMatchers(
                 PathPatternRequestMatcher.pathPattern(HttpMethod.GET, "/api/auth/csrf-token"),
                 PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/users"),
