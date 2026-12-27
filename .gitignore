@@ -24,6 +24,7 @@ out/
 application-local.properties
 application-local.yml
 application-local.yaml
+monitoring/prometheus/secrets/
 
 ### Eclipse ###
 .apt_generated

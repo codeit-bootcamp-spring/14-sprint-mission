@@ -36,4 +36,11 @@ public class BinaryContentQueryService implements BinaryContentFinder {
     return binaryContentRepository.findAllById(binaryContentIds).stream()
         .map(binaryContentMapper::toDto).toList();
   }
+
+  @Override
+  public BinaryContent findById(UUID binaryContentId) {
+    return binaryContentRepository.findById(binaryContentId)
+        .orElseThrow(() ->
+            new DiscodeitRuntimeException(ErrorCode.BINARY_CONTENT_NOT_FOUND));
+  }
 }

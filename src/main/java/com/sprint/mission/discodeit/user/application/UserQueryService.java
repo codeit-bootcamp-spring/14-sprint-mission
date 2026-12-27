@@ -3,7 +3,6 @@ package com.sprint.mission.discodeit.user.application;
 import com.sprint.mission.discodeit.common.exception.DiscodeitRuntimeException;
 import com.sprint.mission.discodeit.common.exception.ErrorCode;
 import com.sprint.mission.discodeit.user.application.dto.UserDto;
-import com.sprint.mission.discodeit.user.application.mapper.UserMapper;
 import com.sprint.mission.discodeit.user.application.provided.query.UserAllFinder;
 import com.sprint.mission.discodeit.user.application.provided.query.UserEntityFinder;
 import com.sprint.mission.discodeit.user.application.provided.query.UserFinder;
@@ -19,11 +18,11 @@ import org.springframework.stereotype.Service;
 public class UserQueryService implements UserFinder, UserAllFinder, UserEntityFinder {
 
   private final UserRepository userRepository;
-  private final UserMapper userMapper;
+  private final UserDtoAssembler dtoAssembler;
 
   @Override
   public List<UserDto> getAll() {
-    return userRepository.findAll().stream().map(userMapper::toDto).toList();
+    return userRepository.findAll().stream().map(dtoAssembler::toDto).toList();
   }
 
   @Override
@@ -46,6 +45,6 @@ public class UserQueryService implements UserFinder, UserAllFinder, UserEntityFi
 
   @Override
   public UserDto getById(UUID userId) {
-    return userMapper.toDto(getEntityById(userId));
+    return dtoAssembler.toDto(getEntityById(userId));
   }
 }

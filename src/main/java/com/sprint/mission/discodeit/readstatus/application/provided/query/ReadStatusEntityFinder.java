@@ -11,4 +11,5 @@ public interface ReadStatusEntityFinder {
   List<ReadStatus> getEntitiesByUserId(UUID userId);
 
   List<ReadStatus> getEntitiesByChannelId(UUID channelId);
+
 }

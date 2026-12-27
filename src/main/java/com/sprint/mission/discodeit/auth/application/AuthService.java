@@ -2,6 +2,7 @@ package com.sprint.mission.discodeit.auth.application;
 
 import com.sprint.mission.discodeit.auth.application.dto.LoginRequest;
 import com.sprint.mission.discodeit.auth.application.provided.AuthLogin;
+import com.sprint.mission.discodeit.auth.application.provided.JwtRegistry;
 import com.sprint.mission.discodeit.common.exception.DiscodeitRuntimeException;
 import com.sprint.mission.discodeit.common.exception.ErrorCode;
 import com.sprint.mission.discodeit.user.application.dto.UserDto;
@@ -21,6 +22,7 @@ public class AuthService implements AuthLogin {
   private final UserEntityFinder userEntityFinder;
   private final PasswordHasher passwordHasher;
   private final UserMapper userMapper;
+  private final JwtRegistry jwtRegistry;
 
   public UserDto login(LoginRequest userRequest) {
     String name = userRequest.username();
@@ -31,6 +33,7 @@ public class AuthService implements AuthLogin {
     if (!matches) {
       throw new DiscodeitRuntimeException(ErrorCode.INVALID_INFO);
     }
-    return userMapper.toDto(user);
+    boolean online = jwtRegistry.hasActiveJwtInformationByUserId(user.getId());
+    return userMapper.toDto(user, online);
   }
 }

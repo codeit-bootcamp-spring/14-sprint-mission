@@ -13,7 +13,7 @@ public interface ReadStatusCommand {
 
   List<ReadStatus> createAll(Channel channel, List<User> users, Instant lastReadAt);
 
-  ReadStatus update(ReadStatus readStatus, Instant lastReadAt);
+  ReadStatus update(ReadStatus readStatus, Instant lastReadAt, Boolean notificationCheck);
 
   void delete(ReadStatus readStatus);
 

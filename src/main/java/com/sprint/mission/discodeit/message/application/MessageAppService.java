@@ -6,6 +6,7 @@ import com.sprint.mission.discodeit.channel.application.provided.query.ChannelEn
 import com.sprint.mission.discodeit.channel.domain.Channel;
 import com.sprint.mission.discodeit.common.DeletionEvent;
 import com.sprint.mission.discodeit.message.application.dto.MessageDto;
+import com.sprint.mission.discodeit.message.application.event.MessageCreatedEvent;
 import com.sprint.mission.discodeit.message.application.mapper.MessageMapper;
 import com.sprint.mission.discodeit.message.application.provided.command.MessageCommand;
 import com.sprint.mission.discodeit.message.application.provided.command.MessageModifier;
@@ -57,6 +58,17 @@ public class MessageAppService implements MessageRegister, MessageModifier,
         command.attachments() == null ? List.of() : command.attachments());
 
     Message message = messageCommand.create(command.content(), channel, user, binaryContents);
+
+    eventPublisher.publishEvent(
+        MessageCreatedEvent.to(
+            message.getId(),
+            channel.getId(),
+            user.getId(),
+            channel.getName(),
+            user.getUsername(),
+            message.getContent()
+        )
+    );
 
     log.info("메세지 생성 완료: message = {}", message);
     return messageMapper.toDto(message);

@@ -37,8 +37,8 @@ public class ReadStatusCommandService implements ReadStatusCommand {
   }
 
   @Override
-  public ReadStatus update(ReadStatus readStatus, Instant lastReadAt) {
-    return readStatus.update(lastReadAt);
+  public ReadStatus update(ReadStatus readStatus, Instant lastReadAt, Boolean notificationCheck) {
+    return readStatus.update(lastReadAt, notificationCheck);
   }
 
   @Override

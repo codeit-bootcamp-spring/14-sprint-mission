@@ -4,8 +4,8 @@ import com.sprint.mission.discodeit.binarycontent.application.dto.BinaryContentD
 import com.sprint.mission.discodeit.binarycontent.application.mapper.BinaryContentMapper;
 import com.sprint.mission.discodeit.message.application.dto.MessageDto;
 import com.sprint.mission.discodeit.message.domain.Message;
+import com.sprint.mission.discodeit.user.application.UserDtoAssembler;
 import com.sprint.mission.discodeit.user.application.dto.UserDto;
-import com.sprint.mission.discodeit.user.application.mapper.UserMapper;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -15,12 +15,12 @@ import org.springframework.stereotype.Component;
 public class MessageMapper {
 
   private final BinaryContentMapper binaryContentMapper;
-  private final UserMapper userMapper;
+  private final UserDtoAssembler dtoAssembler;
 
 
   public MessageDto toDto(Message message) {
 
-    UserDto userDto = userMapper.toDto(message.getAuthor());
+    UserDto userDto = dtoAssembler.toDto(message.getAuthor());
     List<BinaryContentDto> attachments = binaryContentMapper.toList(message.getAttachments());
     return new MessageDto(
         message.getId(),
