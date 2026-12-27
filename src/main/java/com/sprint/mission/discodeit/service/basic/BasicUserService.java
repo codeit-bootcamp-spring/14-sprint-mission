@@ -10,6 +10,7 @@ import com.sprint.mission.discodeit.entity.Role;
 import com.sprint.mission.discodeit.entity.User;
 import com.sprint.mission.discodeit.entity.UserStatus;
 import com.sprint.mission.discodeit.event.BinaryContentCreatedEvent;
+import com.sprint.mission.discodeit.event.BinaryContentDeletedEvent;
 import com.sprint.mission.discodeit.event.RoleUpdatedEvent;
 import com.sprint.mission.discodeit.exception.user.UserAlreadyExistException;
 import com.sprint.mission.discodeit.exception.user.UserNotFoundException;
@@ -110,9 +111,9 @@ public class BasicUserService implements UserService {
             eventPublisher.publishEvent(new BinaryContentCreatedEvent(profile.getId(), profileRequest.bytes()));
 
             if (oldProfile != null) {
-                binaryContentStorage.delete(oldProfile.getId());
                 binaryContentRepository.delete(oldProfile);
-                log.debug("기존 프로필 이미지 삭제: binaryContentId={}", oldProfile.getId());
+                eventPublisher.publishEvent(new BinaryContentDeletedEvent(oldProfile.getId()));
+                log.debug("기존 프로필 이미지 삭제 요청: binaryContentId={}", oldProfile.getId());
             }
         }
 
@@ -134,8 +135,8 @@ public class BasicUserService implements UserService {
         userRepository.deleteById(id);
 
         if (profile != null) {
-            binaryContentStorage.delete(profile.getId());
             binaryContentRepository.delete(profile);
+            eventPublisher.publishEvent(new BinaryContentDeletedEvent(profile.getId()));
         }
 
         jwtRegistry.invalidateJwtInformationByUserId(id);

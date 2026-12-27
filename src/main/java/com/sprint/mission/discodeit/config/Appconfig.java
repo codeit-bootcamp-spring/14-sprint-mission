@@ -9,7 +9,6 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @Configuration
 @EnableScheduling
 @EnableResilientMethods
-@EnableCaching
 public class Appconfig {
 
 }

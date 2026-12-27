@@ -12,8 +12,8 @@ import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 
 @Slf4j
 @Component
-@RequiredArgsConstructor
 @ConditionalOnProperty(name = "discodeit.storage.type", havingValue = "s3")
+@RequiredArgsConstructor
 public class S3Uploader {
 
     private final S3Client s3Client;
@@ -22,9 +22,10 @@ public class S3Uploader {
     private String bucket;
 
     @Retryable(
-        maxRetries = 3,     // 첫 시도 1번 + 재시도 3번 = 최대 4번
-        delay = 1000,       // 1초 대기 후 재시도
-        multiplier = 2      // 1초 → 2초 → 4초
+        predicate = TransientS3FailurePredicate.class,   // 일시적 실패만 재시도
+        maxRetries = 3,     // 첫 시도 + 재시도 3번 = 최대 4번
+        delay = 1000,       // 1초 → 2초 → 4초
+        multiplier = 2
     )
     public void upload(String key, byte[] bytes) {
         log.debug("S3 업로드 시도: key={}", key);

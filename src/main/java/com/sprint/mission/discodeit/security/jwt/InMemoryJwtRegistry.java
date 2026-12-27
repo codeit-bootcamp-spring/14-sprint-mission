@@ -34,20 +34,19 @@ public class InMemoryJwtRegistry implements JwtRegistry {
             if (queue == null) {
                 queue = new ConcurrentLinkedQueue<>();
             }
-            // 꽉 찼으면 가장 오래된 로그인부터 밀어냄 → 기존 로그인 무효화
             while (queue.size() >= maxActiveJwtCount) {
                 queue.poll();
             }
             queue.add(jwtInformation);
             return queue;
         });
-        evictUsersCache();
+        evictOnlineDependentCaches();
     }
 
     @Override
     public void invalidateJwtInformationByUserId(UUID userId) {
         origin.remove(userId);
-        evictUsersCache();
+        evictOnlineDependentCaches();
     }
 
     @Override
@@ -89,20 +88,34 @@ public class InMemoryJwtRegistry implements JwtRegistry {
     @Override
     @Scheduled(fixedDelay = 1000 * 60 * 5)
     public void clearExpiredJwtInformation() {
+        AtomicBoolean removedAny = new AtomicBoolean(false);
+
         for (UUID userId : origin.keySet()) {
             origin.computeIfPresent(userId, (key, queue) -> {
-                // Refresh Token이 만료됐으면 그 로그인은 완전히 끝난 것
-                queue.removeIf(info -> !jwtTokenProvider.validateToken(info.refreshToken()).isValid());
-                return queue.isEmpty() ? null : queue;   // null을 반환하면 Map에서 키가 삭제됨
+                boolean removed = queue.removeIf(
+                    info -> !jwtTokenProvider.validateToken(info.refreshToken()).isValid());
+                if (removed) {
+                    removedAny.set(true);
+                }
+                return queue.isEmpty() ? null : queue;
             });
         }
-        evictUsersCache();
-        log.debug("만료된 JWT 정보 정리 완료");
+
+        // 실제로 지운 게 있을 때만 캐시 무효화
+        if (removedAny.get()) {
+            evictOnlineDependentCaches();
+        }
+        log.debug("만료된 JWT 정보 정리 완료: removed={}", removedAny.get());
     }
 
-    // 로그인 상태(online)가 바뀌면 사용자 목록 캐시 무효화
-    private void evictUsersCache() {
-        Cache cache = cacheManager.getCache("users");
+    // online 값을 담고 있는 캐시들(사용자 목록, 채널 참여자) 무효화
+    private void evictOnlineDependentCaches() {
+        clearCache("users");
+        clearCache("userChannels");
+    }
+
+    private void clearCache(String name) {
+        Cache cache = cacheManager.getCache(name);
         if (cache != null) {
             cache.clear();
         }
