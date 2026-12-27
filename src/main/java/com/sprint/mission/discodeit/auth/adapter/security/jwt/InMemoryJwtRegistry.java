@@ -71,7 +71,13 @@ public class InMemoryJwtRegistry implements JwtRegistry {
 
   @Override
   public boolean hasActiveJwtInformationByAccessToken(UUID userId, String accessToken) {
-    JwtInformation active = origin.get(userId).peek();
+    Queue<JwtInformation> current = origin.get(userId);
+
+    if (current == null) {
+      return false;
+    }
+
+    JwtInformation active = current.peek();
 
     return active != null && accessToken.equals(active.accessToken());
 

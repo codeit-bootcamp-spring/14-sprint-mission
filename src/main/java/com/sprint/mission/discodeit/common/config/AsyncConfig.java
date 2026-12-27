@@ -1,7 +1,7 @@
 package com.sprint.mission.discodeit.common.config;
 
 import com.sprint.mission.discodeit.common.async.ContextTaskDecorator;
-import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import java.util.concurrent.ThreadPoolExecutor.CallerRunsPolicy;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.annotation.EnableAsync;
@@ -9,7 +9,6 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
 @Configuration
 @EnableAsync
-@EnableConfigurationProperties(AsyncProperties.class)
 public class AsyncConfig {
 
   @Bean
@@ -20,12 +19,14 @@ public class AsyncConfig {
     int processors = Runtime.getRuntime().availableProcessors();
 
     executor.setCorePoolSize(asyncProperties.corePoolSize());
-//    executor.setCorePoolSize(processors);
     executor.setMaxPoolSize(asyncProperties.maxPoolSize());
-//    executor.setMaxPoolSize(processors * 2);
     executor.setQueueCapacity(asyncProperties.queueCapacity());
     executor.setThreadNamePrefix("event-");
     executor.setTaskDecorator(new ContextTaskDecorator());
+
+    executor.setRejectedExecutionHandler(
+        new CallerRunsPolicy()
+    );
 
     executor.setWaitForTasksToCompleteOnShutdown(true);
     executor.setAwaitTerminationSeconds(

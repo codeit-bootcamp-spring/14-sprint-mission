@@ -6,11 +6,11 @@ import com.sprint.mission.discodeit.message.application.event.MessageCreatedEven
 import com.sprint.mission.discodeit.message.application.provided.query.MessageFinder;
 import lombok.RequiredArgsConstructor;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
-import org.springframework.stereotype.Controller;
+import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
-@Controller
+@Component
 @RequiredArgsConstructor
 public class WebSocketRequiredEventListener {
 

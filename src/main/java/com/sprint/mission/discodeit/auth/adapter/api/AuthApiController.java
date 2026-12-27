@@ -6,7 +6,6 @@ import com.sprint.mission.discodeit.auth.adapter.security.jwt.JwtCookieWriter;
 import com.sprint.mission.discodeit.auth.adapter.security.jwt.JwtTokenProvider;
 import com.sprint.mission.discodeit.auth.adapter.security.jwt.JwtTokenProvider.TokenUse;
 import com.sprint.mission.discodeit.auth.application.dto.JwtInformation;
-import com.sprint.mission.discodeit.auth.application.dto.LoginRequest;
 import com.sprint.mission.discodeit.auth.application.provided.AuthLogin;
 import com.sprint.mission.discodeit.auth.application.provided.JwtRegistry;
 import com.sprint.mission.discodeit.common.exception.DiscodeitRuntimeException;
@@ -25,8 +24,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -40,11 +37,11 @@ public class AuthApiController {
   private final JwtCookieWriter cookieWriter;
   private final JwtRegistry jwtRegistry;
 
-  @RequestMapping(method = RequestMethod.POST, value = "/api/auth/login")
-  public ResponseEntity<UserDto> login(@RequestBody LoginRequest request) {
-    UserDto response = authLogin.login(request);
-    return ResponseEntity.ok(response);
-  }
+//  @RequestMapping(method = RequestMethod.POST, value = "/api/auth/login")
+//  public ResponseEntity<UserDto> login(@RequestBody LoginRequest request) {
+//    UserDto response = authLogin.login(request);
+//    return ResponseEntity.ok(response);
+//  }
 
 //  @GetMapping("/api/auth/me")
 //  public ResponseEntity<UserDto> me(

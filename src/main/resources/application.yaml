@@ -46,6 +46,11 @@ discodeit:
   monitoring:
     username: ${MONITORING_USERNAME}
     password: ${MONITORING_PASSWORD}
+  sse:
+    timeout: ${SSE_TIMEOUT:1h}
+    ping-interval: ${SSE_PING_INTERVAL:30s}
+    message-retention: ${SSE_MESSAGE_RETENTION:10m}
+    max-message-count: ${SSE_MAX_MESSAGE_COUNT:1000}
 
   storage:
     type: local
