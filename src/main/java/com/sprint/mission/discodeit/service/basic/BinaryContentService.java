@@ -6,6 +6,7 @@ import com.sprint.mission.discodeit.entity.BinaryContent;
 import com.sprint.mission.discodeit.entity.BinaryContentStatus;
 import com.sprint.mission.discodeit.entity.ReadStatus;
 import com.sprint.mission.discodeit.event.BinaryContentCreatedEvent;
+import com.sprint.mission.discodeit.event.SseEvent;
 import com.sprint.mission.discodeit.exception.binarycontent.BinaryContentNotFoundException;
 import com.sprint.mission.discodeit.repository.BinaryContentRepository;
 import com.sprint.mission.discodeit.service.IService.IBinaryContentService;
@@ -27,6 +28,7 @@ public class BinaryContentService implements IBinaryContentService {
     private final BinaryContentRepository binaryContentRepository;
     private final BinaryContentStorage binaryContentStorage;
     private final ApplicationEventPublisher eventPublisher;
+
 
     @Override
     public BinaryContentResponseDto create(BinaryContentCreateRequestDto request) {
@@ -73,5 +75,7 @@ public class BinaryContentService implements IBinaryContentService {
         BinaryContent binaryContent = binaryContentRepository.findById(binaryContentId)
             .orElseThrow(() -> new BinaryContentNotFoundException(binaryContentId));
         binaryContent.updateStatus(status);
+        eventPublisher.publishEvent(SseEvent.broadcast(
+            "binaryContents.updated", BinaryContentResponseDto.from(binaryContent)));
     }
 }

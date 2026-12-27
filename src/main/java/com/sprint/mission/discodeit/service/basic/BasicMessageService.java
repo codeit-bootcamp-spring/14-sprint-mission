@@ -71,13 +71,17 @@ public class BasicMessageService implements MessageService {
 
         Message message = messageRequest.toEntity(channel, author, attachments);
         messageRepository.save(message);
+
+        MessageResponseDto response = MessageResponseDto.from(message);
+
         eventPublisher.publishEvent(new MessageCreatedEvent(
             channel.getId(), channel.getName(),
             author.getId(), author.getUsername(),
-            message.getContent()));
+            message.getContent(),
+            response));
         log.info("메시지 생성 완료: messageId={}, channelId={}, authorId={}",
             message.getId(), messageRequest.channelId(), messageRequest.authorId());
-        return MessageResponseDto.from(message);
+        return response;
     }
 
     @Override

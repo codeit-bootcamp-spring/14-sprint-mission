@@ -11,12 +11,14 @@ public class ContextCopyingTaskDecorator implements TaskDecorator {
 
     @Override
     public Runnable decorate(Runnable runnable) {
-        //여기는 "요청 스레드"에서 실행됨 → 값 복사
+        // 요청 스레드에서 실행: 값 복사
         Map<String, String> mdc = MDC.getCopyOfContextMap();
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
 
-        //이 람다는 "비동기 스레드"에서 실행됨 → 복사한 값 심기
         return () -> {
+            // 실행될 스레드의 원래 상태 기억 (CallerRunsPolicy면 요청 스레드일 수 있음)
+            Map<String, String> previousMdc = MDC.getCopyOfContextMap();
+            SecurityContext previousContext = SecurityContextHolder.getContext();
             try {
                 if (mdc != null) {
                     MDC.setContextMap(mdc);
@@ -27,9 +29,13 @@ public class ContextCopyingTaskDecorator implements TaskDecorator {
 
                 runnable.run();
             } finally {
-                //스레드 풀은 스레드를 재사용하니까 꼭 비워야 함
-                MDC.clear();
-                SecurityContextHolder.clearContext();
+                // 원래 상태로 복구
+                if (previousMdc != null) {
+                    MDC.setContextMap(previousMdc);
+                } else {
+                    MDC.clear();
+                }
+                SecurityContextHolder.setContext(previousContext);
             }
         };
     }

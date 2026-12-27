@@ -1,9 +1,11 @@
 package com.sprint.mission.discodeit.event.listener;
 
+import com.sprint.mission.discodeit.config.MdcLoggingFilter;
 import com.sprint.mission.discodeit.entity.BinaryContentStatus;
 import com.sprint.mission.discodeit.entity.Notification;
 import com.sprint.mission.discodeit.entity.Role;
 import com.sprint.mission.discodeit.event.BinaryContentCreatedEvent;
+import com.sprint.mission.discodeit.event.BinaryContentDeletedEvent;
 import com.sprint.mission.discodeit.repository.NotificationRepository;
 import com.sprint.mission.discodeit.repository.UserRepository;
 import com.sprint.mission.discodeit.service.IService.IBinaryContentService;
@@ -31,6 +33,7 @@ public class BinaryContentEventListener {
     private final NotificationRepository notificationRepository;
     private final CacheManager cacheManager;
 
+    // 업로드: 메타데이터 커밋 후 실행
     @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void handle(BinaryContentCreatedEvent event) {
@@ -38,10 +41,20 @@ public class BinaryContentEventListener {
             binaryContentStorage.put(event.binaryContentId(), event.bytes());
             binaryContentService.updateStatus(event.binaryContentId(), BinaryContentStatus.SUCCESS);
         } catch (Exception e) {
-            // 재시도까지 전부 실패한 경우에만 여기로 옴
             log.error("[BINARY_UPLOAD_FAILED] binaryContentId={}", event.binaryContentId(), e);
             binaryContentService.updateStatus(event.binaryContentId(), BinaryContentStatus.FAIL);
             notifyAdmins(event.binaryContentId(), e);
+        }
+    }
+
+    // 삭제: 메타데이터 삭제가 커밋된 후에만 실제 파일 삭제 (롤백되면 실행 안 됨)
+    @Async
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void handleDeleted(BinaryContentDeletedEvent event) {
+        try {
+            binaryContentStorage.delete(event.binaryContentId());
+        } catch (Exception e) {
+            log.error("[BINARY_DELETE_FAILED] binaryContentId={}", event.binaryContentId(), e);
         }
     }
 
@@ -50,14 +63,13 @@ public class BinaryContentEventListener {
             Task: S3 바이너리 업로드
             RequestId: %s
             BinaryContentId: %s
-            Error: %s""".formatted(MDC.get("requestId"), binaryContentId, e.getMessage());
+            Error: %s""".formatted(MDC.get(MdcLoggingFilter.REQUEST_ID), binaryContentId, e.getMessage());
 
         List<Notification> notifications = userRepository.findAllByRole(Role.ADMIN).stream()
             .map(admin -> new Notification(admin.getId(), "바이너리 업로드 실패", content))
             .toList();
         notificationRepository.saveAll(notifications);
 
-        // 알림 받은 관리자들의 알림 목록 캐시 무효화
         Cache cache = cacheManager.getCache("userNotifications");
         if (cache != null) {
             notifications.forEach(n -> cache.evict(n.getReceiverId()));

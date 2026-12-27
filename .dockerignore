@@ -1,8 +1,8 @@
 .git
+.gradle
 .idea
-.gradle/
-build/
-.DS_Store
-*.ser
-.discodeit/
+build
+.logs
+.discodeit
 .env
+*.md

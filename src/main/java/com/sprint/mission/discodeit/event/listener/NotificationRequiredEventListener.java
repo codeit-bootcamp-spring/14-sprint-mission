@@ -1,8 +1,10 @@
 package com.sprint.mission.discodeit.event.listener;
 
+import com.sprint.mission.discodeit.dto.notification.NotificationDto;
 import com.sprint.mission.discodeit.entity.Notification;
 import com.sprint.mission.discodeit.event.MessageCreatedEvent;
 import com.sprint.mission.discodeit.event.RoleUpdatedEvent;
+import com.sprint.mission.discodeit.event.SseEvent;
 import com.sprint.mission.discodeit.repository.NotificationRepository;
 import com.sprint.mission.discodeit.repository.ReadStatusRepository;
 import java.util.List;
@@ -10,6 +12,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
@@ -24,6 +27,7 @@ public class NotificationRequiredEventListener {
     private final ReadStatusRepository readStatusRepository;
     private final NotificationRepository notificationRepository;
     private final CacheManager cacheManager;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Async
     @TransactionalEventListener
@@ -42,6 +46,8 @@ public class NotificationRequiredEventListener {
             .toList();
 
         notificationRepository.saveAll(notifications);
+        notifications.forEach(n -> eventPublisher.publishEvent(SseEvent.to(
+            List.of(n.getReceiverId()), "notifications.created", NotificationDto.from(n))));
 
         // 알림 받은 사람들 캐시만 무효화 (여러 명)
         Cache cache = cacheManager.getCache("userNotifications");
@@ -54,10 +60,12 @@ public class NotificationRequiredEventListener {
     @TransactionalEventListener
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void on(RoleUpdatedEvent event) {
-        notificationRepository.save(new Notification(
+        Notification notification = notificationRepository.save(new Notification(
             event.userId(),
             "권한이 변경되었습니다.",
             event.oldRole() + " -> " + event.newRole()));
+        eventPublisher.publishEvent(SseEvent.to(
+            List.of(notification.getReceiverId()), "notifications.created", NotificationDto.from(notification)));
 
         // 권한 바뀐 당사자 캐시만 무효화 (한 명)
         Cache cache = cacheManager.getCache("userNotifications");
