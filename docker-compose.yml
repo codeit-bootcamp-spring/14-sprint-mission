@@ -1,4 +1,18 @@
 services:
+  # ===== 외부에서 접근 가능한 유일한 컨테이너 =====
+  nginx:
+    build:
+      context: .
+      dockerfile: nginx/Dockerfile
+    container_name: discodeit-nginx
+    ports:
+      - "3000:3000"
+    depends_on:
+      - app
+    networks:
+      - public
+
+  # ===== 백엔드: Nginx를 통해서만 접근 =====
   app:
     build: .
     image: discodeit:local
@@ -9,15 +23,31 @@ services:
       DB_PORT: 5432
       DB_USERNAME: ${POSTGRES_USER}
       DB_PASSWORD: ${POSTGRES_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_COOKIE_SECURE: ${JWT_COOKIE_SECURE:-true}
+      DISCODEIT_ADMIN_USERNAME: ${DISCODEIT_ADMIN_USERNAME}
+      DISCODEIT_ADMIN_EMAIL: ${DISCODEIT_ADMIN_EMAIL}
+      DISCODEIT_ADMIN_PASSWORD: ${DISCODEIT_ADMIN_PASSWORD}
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       JVM_OPTS: ${JVM_OPTS:-}
-    ports:
-      - "8081:80"
+    expose:
+      - "80"          # 다른 컨테이너에게만 공개 (외부 X)
     volumes:
       - discodeit-storage:/app/.discodeit/storage
     depends_on:
       postgres:
         condition: service_healthy
+      redis:
+        condition: service_started
+      kafka:
+        condition: service_started
+    networks:
+      - public        # Nginx와 통신
+      - internal      # DB, Redis, Kafka와 통신
 
+  # ===== 인프라: 내부 네트워크에만 존재 =====
   postgres:
     image: postgres:16
     container_name: discodeit-postgres
@@ -25,8 +55,6 @@ services:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-    ports:
-      - "5432:5432"
     volumes:
       - discodeit-pgdata:/var/lib/postgresql/data
       - ./src/main/resources/schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
@@ -35,7 +63,44 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+    networks:
+      - internal
+
+  redis:
+    image: redis:7-alpine
+    container_name: discodeit-redis
+    volumes:
+      - discodeit-redis:/data
+    networks:
+      - internal
+
+  kafka:
+    image: apache/kafka:3.9.0
+    container_name: discodeit-kafka
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+    volumes:
+      - discodeit-kafka:/var/lib/kafka/data
+    networks:
+      - internal
+
+networks:
+  public:           # Nginx ↔ 백엔드
+  internal:
+    internal: true  # 외부 인터넷과 완전히 단절
 
 volumes:
   discodeit-pgdata:
   discodeit-storage:
+  discodeit-redis:
+  discodeit-kafka:

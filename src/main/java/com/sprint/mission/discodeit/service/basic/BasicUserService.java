@@ -12,6 +12,7 @@ import com.sprint.mission.discodeit.entity.UserStatus;
 import com.sprint.mission.discodeit.event.BinaryContentCreatedEvent;
 import com.sprint.mission.discodeit.event.BinaryContentDeletedEvent;
 import com.sprint.mission.discodeit.event.RoleUpdatedEvent;
+import com.sprint.mission.discodeit.event.SseEvent;
 import com.sprint.mission.discodeit.exception.user.UserAlreadyExistException;
 import com.sprint.mission.discodeit.exception.user.UserNotFoundException;
 import com.sprint.mission.discodeit.exception.userstatus.UserStatusNotFoundException;
@@ -42,7 +43,6 @@ public class BasicUserService implements UserService {
 
     private final UserRepository userRepository;
     private final BinaryContentRepository binaryContentRepository;
-    private final BinaryContentStorage binaryContentStorage;
     private final UserStatusRepository userStatusRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtRegistry jwtRegistry;
@@ -77,7 +77,10 @@ public class BasicUserService implements UserService {
         userStatusRepository.save(userStatus);
 
         log.info("유저 생성 완료: userId={}, email={}", user.getId(), user.getEmail());
-        return toResponse(user);
+
+        UserResponseDto response = toResponse(user);
+        eventPublisher.publishEvent(SseEvent.broadcast("users.created", response));
+        return response;
     }
 
     @Override
@@ -107,18 +110,22 @@ public class BasicUserService implements UserService {
             BinaryContent profile = profileRequest.toEntity();
             binaryContentRepository.save(profile);
             user.updateProfile(profile);
-            // 새 프로필 파일 저장 (기존엔 누락돼 있었음)
+            // 새 프로필 파일은 커밋 후 리스너가 저장
             eventPublisher.publishEvent(new BinaryContentCreatedEvent(profile.getId(), profileRequest.bytes()));
 
             if (oldProfile != null) {
                 binaryContentRepository.delete(oldProfile);
+                // 기존 파일은 커밋 후 리스너가 삭제
                 eventPublisher.publishEvent(new BinaryContentDeletedEvent(oldProfile.getId()));
                 log.debug("기존 프로필 이미지 삭제 요청: binaryContentId={}", oldProfile.getId());
             }
         }
 
         log.info("유저 수정 완료: userId={}", user.getId());
-        return toResponse(user);
+
+        UserResponseDto response = toResponse(user);
+        eventPublisher.publishEvent(SseEvent.broadcast("users.updated", response));
+        return response;
     }
 
     @Override
@@ -131,6 +138,7 @@ public class BasicUserService implements UserService {
                 return new UserNotFoundException(id);
             });
         BinaryContent profile = user.getProfile();
+        UserResponseDto response = toResponse(user);   // 삭제 전에 생성
 
         userRepository.deleteById(id);
 
@@ -140,6 +148,7 @@ public class BasicUserService implements UserService {
         }
 
         jwtRegistry.invalidateJwtInformationByUserId(id);
+        eventPublisher.publishEvent(SseEvent.broadcast("users.deleted", response));
         log.info("유저 삭제 성공: userId={}", id);
     }
 
@@ -171,7 +180,9 @@ public class BasicUserService implements UserService {
         jwtRegistry.invalidateJwtInformationByUserId(targetUserId);
         eventPublisher.publishEvent(new RoleUpdatedEvent(targetUserId, oldRole, newRole));
 
-        return toResponse(user);
+        UserResponseDto response = toResponse(user);
+        eventPublisher.publishEvent(SseEvent.broadcast("users.updated", response));
+        return response;
     }
 
     private UserResponseDto toResponse(User user) {

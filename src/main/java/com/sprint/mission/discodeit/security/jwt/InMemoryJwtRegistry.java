@@ -1,7 +1,9 @@
 package com.sprint.mission.discodeit.security.jwt;
 
+import com.sprint.mission.discodeit.event.UserLoginStatusChangedEvent;
 import java.util.Map;
 import java.util.Queue;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -9,6 +11,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -21,10 +24,13 @@ public class InMemoryJwtRegistry implements JwtRegistry {
     private final int maxActiveJwtCount;
     private final JwtTokenProvider jwtTokenProvider;
     private final CacheManager cacheManager;
+    private final ApplicationEventPublisher eventPublisher;
 
-    public InMemoryJwtRegistry(JwtTokenProvider jwtTokenProvider, CacheManager cacheManager) {
+    public InMemoryJwtRegistry(JwtTokenProvider jwtTokenProvider, CacheManager cacheManager,
+        ApplicationEventPublisher eventPublisher) {
         this.jwtTokenProvider = jwtTokenProvider;
         this.cacheManager = cacheManager;
+        this.eventPublisher = eventPublisher;
         this.maxActiveJwtCount = 1;   // 최대 동시 로그인 수
     }
 
@@ -34,6 +40,7 @@ public class InMemoryJwtRegistry implements JwtRegistry {
             if (queue == null) {
                 queue = new ConcurrentLinkedQueue<>();
             }
+            // 꽉 찼으면 가장 오래된 로그인부터 밀어냄 → 기존 로그인 무효화
             while (queue.size() >= maxActiveJwtCount) {
                 queue.poll();
             }
@@ -41,12 +48,14 @@ public class InMemoryJwtRegistry implements JwtRegistry {
             return queue;
         });
         evictOnlineDependentCaches();
+        eventPublisher.publishEvent(new UserLoginStatusChangedEvent(jwtInformation.userId()));
     }
 
     @Override
     public void invalidateJwtInformationByUserId(UUID userId) {
         origin.remove(userId);
         evictOnlineDependentCaches();
+        eventPublisher.publishEvent(new UserLoginStatusChangedEvent(userId));
     }
 
     @Override
@@ -82,30 +91,32 @@ public class InMemoryJwtRegistry implements JwtRegistry {
             return queue;
         });
 
-        return rotated.get();   // 로그인 상태는 그대로라 캐시 무효화 불필요
+        return rotated.get();   // 로그인 상태는 그대로라 캐시 무효화, 이벤트 불필요
     }
 
     @Override
     @Scheduled(fixedDelay = 1000 * 60 * 5)
     public void clearExpiredJwtInformation() {
-        AtomicBoolean removedAny = new AtomicBoolean(false);
+        Set<UUID> removedUserIds = ConcurrentHashMap.newKeySet();
 
         for (UUID userId : origin.keySet()) {
             origin.computeIfPresent(userId, (key, queue) -> {
+                // Refresh Token이 만료됐으면 그 로그인은 완전히 끝난 것
                 boolean removed = queue.removeIf(
                     info -> !jwtTokenProvider.validateToken(info.refreshToken()).isValid());
                 if (removed) {
-                    removedAny.set(true);
+                    removedUserIds.add(key);
                 }
-                return queue.isEmpty() ? null : queue;
+                return queue.isEmpty() ? null : queue;   // null을 반환하면 Map에서 키가 삭제됨
             });
         }
 
-        // 실제로 지운 게 있을 때만 캐시 무효화
-        if (removedAny.get()) {
+        // 실제로 지운 게 있을 때만 캐시 무효화 + 상태 변경 알림
+        if (!removedUserIds.isEmpty()) {
             evictOnlineDependentCaches();
+            removedUserIds.forEach(id -> eventPublisher.publishEvent(new UserLoginStatusChangedEvent(id)));
         }
-        log.debug("만료된 JWT 정보 정리 완료: removed={}", removedAny.get());
+        log.debug("만료된 JWT 정보 정리 완료: removed={}", removedUserIds.size());
     }
 
     // online 값을 담고 있는 캐시들(사용자 목록, 채널 참여자) 무효화

@@ -1,5 +1,6 @@
 package com.sprint.mission.discodeit.event;
 
+import com.sprint.mission.discodeit.dto.message.MessageResponseDto;
 import java.util.UUID;
 
 public record MessageCreatedEvent(
@@ -7,7 +8,8 @@ public record MessageCreatedEvent(
     String channelName,
     UUID authorId,
     String authorName,
-    String content
+    String content,
+    MessageResponseDto message
 ) {
 
 }
