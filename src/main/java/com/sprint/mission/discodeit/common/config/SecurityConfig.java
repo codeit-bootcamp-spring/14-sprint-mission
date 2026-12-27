@@ -68,7 +68,9 @@ public class SecurityConfig {
     );
 
     http.authorizeHttpRequests(auth ->
-            auth.requestMatchers(HttpMethod.GET,
+            auth.requestMatchers("/ws", "/ws/**")
+                .permitAll()
+                .requestMatchers(HttpMethod.GET,
                     "/",
                     "/index.html",
                     "/favicon.ico",
