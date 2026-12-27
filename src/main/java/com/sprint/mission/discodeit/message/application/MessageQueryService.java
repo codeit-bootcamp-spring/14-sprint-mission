@@ -17,6 +17,7 @@ import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -63,5 +64,12 @@ public class MessageQueryService implements MessageEntityFinder, MessageTimeFind
         .hasNext(hasNext).nextCursor(message == null ? null : message.getCreatedAt())
         .nextIdAfter(message == null ? null : message.getId())
         .build();
+  }
+
+  @Override
+  @Transactional(propagation = Propagation.REQUIRES_NEW)
+  public MessageDto getById(UUID messageId) {
+    Message message = getEntityById(messageId);
+    return messageMapper.toDto(message);
   }
 }
