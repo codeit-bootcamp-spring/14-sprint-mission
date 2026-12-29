@@ -5,6 +5,7 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import org.springframework.context.ApplicationEventPublisher;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 import com.nimbusds.jose.JOSEException;
@@ -43,6 +44,9 @@ class JwtLoginSuccessHandlerTest {
   @Mock
   private JwtRegistry jwtRegistry;
 
+  @Mock
+  private ApplicationEventPublisher eventPublisher;
+
   private JwtLoginSuccessHandler jwtLoginSuccessHandler;
   private ObjectMapper objectMapper;
   private DiscodeitUserDetails userDetails;
@@ -50,7 +54,7 @@ class JwtLoginSuccessHandlerTest {
   @BeforeEach
   void setUp() {
     objectMapper = JsonMapper.builder().build();
-    jwtLoginSuccessHandler = new JwtLoginSuccessHandler(objectMapper, tokenProvider, jwtRegistry);
+    jwtLoginSuccessHandler = new JwtLoginSuccessHandler(objectMapper, tokenProvider, jwtRegistry, eventPublisher);
 
     UUID userId = UUID.randomUUID();
     UserDto userDto = new UserDto(

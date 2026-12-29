@@ -35,6 +35,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.cache.CacheManager;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
@@ -57,6 +58,9 @@ class BasicChannelServiceTest {
 
   @Mock
   private CacheManager cacheManager;
+
+  @Mock
+  private ApplicationEventPublisher eventPublisher;
 
   @InjectMocks
   private BasicChannelService channelService;
@@ -208,7 +212,7 @@ class BasicChannelServiceTest {
   @DisplayName("채널 삭제 성공")
   void deleteChannel_Success() {
     // given
-    given(channelRepository.existsById(eq(channelId))).willReturn(true);
+    given(channelRepository.findById(eq(channelId))).willReturn(Optional.of(channel));
 
     // when
     channelService.delete(channelId);
@@ -223,7 +227,7 @@ class BasicChannelServiceTest {
   @DisplayName("존재하지 않는 채널 삭제 시도 시 실패")
   void deleteChannel_WithNonExistentId_ThrowsException() {
     // given
-    given(channelRepository.existsById(eq(channelId))).willReturn(false);
+    given(channelRepository.findById(eq(channelId))).willReturn(Optional.empty());
 
     // when & then
     assertThatThrownBy(() -> channelService.delete(channelId))
