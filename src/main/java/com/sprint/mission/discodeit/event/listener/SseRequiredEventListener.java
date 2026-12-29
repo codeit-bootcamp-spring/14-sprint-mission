@@ -3,7 +3,6 @@ package com.sprint.mission.discodeit.event.listener;
 import com.sprint.mission.discodeit.dto.data.ChannelDto;
 import com.sprint.mission.discodeit.dto.data.NotificationDto;
 import com.sprint.mission.discodeit.dto.data.UserDto;
-import com.sprint.mission.discodeit.entity.Channel;
 import com.sprint.mission.discodeit.entity.ChannelType;
 import com.sprint.mission.discodeit.event.message.BinaryContentUpdatedEvent;
 import com.sprint.mission.discodeit.event.message.ChannelCreatedEvent;
@@ -14,7 +13,7 @@ import com.sprint.mission.discodeit.event.message.RoleUpdatedEvent;
 import com.sprint.mission.discodeit.event.message.UserCreatedEvent;
 import com.sprint.mission.discodeit.event.message.UserDeletedEvent;
 import com.sprint.mission.discodeit.event.message.UserLogInOutEvent;
-import com.sprint.mission.discodeit.event.message.UserUpdateEvent;
+import com.sprint.mission.discodeit.event.message.UserUpdatedEvent;
 import com.sprint.mission.discodeit.service.SseService;
 import com.sprint.mission.discodeit.service.UserService;
 import lombok.RequiredArgsConstructor;
@@ -58,7 +57,7 @@ public class SseRequiredEventListener {
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void on(ChannelDeletedEvent event) {
-        sendChannelEvent("channels.created", event.getData());
+        sendChannelEvent("channels.deleted", event.getData());
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
@@ -67,7 +66,7 @@ public class SseRequiredEventListener {
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    public void on(UserUpdateEvent event) {
+    public void on(UserUpdatedEvent event) {
         sseService.broadcast("users.updated", event.getTo());
     }
 

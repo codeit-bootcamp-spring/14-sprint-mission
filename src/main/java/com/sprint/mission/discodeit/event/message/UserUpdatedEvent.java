@@ -4,8 +4,8 @@ import com.sprint.mission.discodeit.dto.data.UserDto;
 
 import java.time.Instant;
 
-public class UserUpdateEvent extends UpdatedEvent<UserDto> {
-    public UserUpdateEvent(UserDto from, UserDto to, Instant updatedAt) {
+public class UserUpdatedEvent extends UpdatedEvent<UserDto> {
+    public UserUpdatedEvent(UserDto from, UserDto to, Instant updatedAt) {
         super(from, to, updatedAt);
     }
 }

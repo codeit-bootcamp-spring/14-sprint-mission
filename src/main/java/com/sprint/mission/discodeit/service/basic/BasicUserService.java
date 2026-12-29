@@ -7,7 +7,9 @@ import com.sprint.mission.discodeit.dto.request.UserUpdateRequest;
 import com.sprint.mission.discodeit.entity.BinaryContent;
 import com.sprint.mission.discodeit.entity.User;
 import com.sprint.mission.discodeit.event.message.BinaryContentCreatedEvent;
+import com.sprint.mission.discodeit.event.message.UserCreatedEvent;
 import com.sprint.mission.discodeit.event.message.UserDeletedEvent;
+import com.sprint.mission.discodeit.event.message.UserUpdatedEvent;
 import com.sprint.mission.discodeit.exception.user.UserAlreadyExistsException;
 import com.sprint.mission.discodeit.exception.user.UserNotFoundException;
 import com.sprint.mission.discodeit.mapper.UserMapper;
@@ -79,6 +81,8 @@ public class BasicUserService implements UserService {
     User user = new User(username, email, encodedPassword, nullableProfile);
 
     userRepository.save(user);
+    UserDto userDto = userMapper.toDto(user);
+    eventPublisher.publishEvent(new UserCreatedEvent(userDto, user.getCreatedAt()));
     log.info("사용자 생성 완료: id={}, username={}", user.getId(), username);
     return userMapper.toDto(user);
   }
@@ -120,6 +124,7 @@ public class BasicUserService implements UserService {
           UserNotFoundException exception = UserNotFoundException.withId(userId);
           return exception;
         });
+      UserDto before = userMapper.toDto(user);
 
     String newUsername = userUpdateRequest.newUsername();
     String newEmail = userUpdateRequest.newEmail();
@@ -154,6 +159,8 @@ public class BasicUserService implements UserService {
     String encodedPassword = Optional.ofNullable(newPassword).map(passwordEncoder::encode)
         .orElse(user.getPassword());
     user.update(newUsername, newEmail, encodedPassword, nullableProfile);
+    UserDto after = userMapper.toDto(user);
+    eventPublisher.publishEvent(new UserUpdatedEvent(before, after, Instant.now()));
 
     log.info("사용자 수정 완료: id={}", userId);
     return userMapper.toDto(user);
