@@ -5,13 +5,16 @@ import com.sprint.mission.discodeit.repository.sse.SseMessage;
 import com.sprint.mission.discodeit.repository.sse.SseMessageRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 import java.util.Collection;
 import java.util.UUID;
+
 
 @Slf4j
 @Service
@@ -19,9 +22,12 @@ import java.util.UUID;
 public class SseService {
     private static final long DEFAULT_TIMEOUT = 1000L * 60 * 60;   // 1시간 후 끊김 → 브라우저가 자동 재연결
     private static final String PING_EVENT = "ping";
+    public static final String SSE_TOPIC = "discodeit.SseMessage";
 
     private final SseEmitterRepository emitterRepository;
     private final SseMessageRepository messageRepository;
+    private final KafkaTemplate<String, String > kafkaTemplate;
+    private final ObjectMapper objectMapper;
 
     public SseEmitter connect(UUID receiverId, UUID lastEventId) {
         SseEmitter emitter = new SseEmitter(DEFAULT_TIMEOUT);
@@ -51,16 +57,28 @@ public class SseService {
     }
 
     public void send(Collection<UUID> receiverIds, String eventName, Object data) {
-        SseMessage message = messageRepository.save(SseMessage.of(receiverIds, eventName, data));
-        receiverIds.forEach(receiverId ->
-                emitterRepository.findAllByReceiverId(receiverId)
-                        .forEach(emitter -> sendTo(receiverId, emitter, message)));
+        publish(SseMessage.of(receiverIds, eventName, data));
     }
 
     public void broadcast(String eventName, Object data) {
-        SseMessage message = messageRepository.save(SseMessage.ofBroadcast(eventName, data));
-        emitterRepository.findAll().forEach((receiverId, emitters) ->
-                emitters.forEach(emitter -> sendTo(receiverId, emitter, message)));
+        publish(SseMessage.ofBroadcast(eventName, data));
+    }
+
+    public void deliver(SseMessage message) {
+        messageRepository.save(message);
+
+        if (message.broadcast()) {
+            emitterRepository.findAll().forEach((receiverId, emitters) -> emitters.forEach(
+                    emitter -> sendTo(receiverId, emitter, message)
+            ));
+            return;
+        }
+        message.receiverIds().forEach(receiverId -> emitterRepository.findAllByReceiverId(receiverId)
+                .forEach(emitter -> sendTo(receiverId, emitter, message)));
+    }
+
+    private void publish(SseMessage message) {
+        kafkaTemplate.send(SSE_TOPIC, objectMapper.writeValueAsString(message));
     }
 
     @Scheduled(fixedDelay = 1000 * 60 * 30)
