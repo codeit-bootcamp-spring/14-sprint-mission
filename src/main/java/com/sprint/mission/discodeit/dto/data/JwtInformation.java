@@ -1,0 +1,20 @@
+package com.sprint.mission.discodeit.dto.data;
+
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+public class JwtInformation {
+
+  private UserDto userDto;
+  private String accessToken;
+  private String refreshToken;
+
+  public void rotate(String newAccessToken, String newRefreshToken) {
+    this.accessToken = newAccessToken;
+    this.refreshToken = newRefreshToken;
+  }
+}
