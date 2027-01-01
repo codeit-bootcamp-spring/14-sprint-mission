@@ -7,8 +7,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.event.TransactionPhase;
-import org.springframework.transaction.event.TransactionalEventListener;
 import tools.jackson.databind.ObjectMapper;
 
 @Slf4j
@@ -32,13 +30,4 @@ public class WebSocketRequiredEventListener {
         log.debug("Websocket 메시지 전송: destination={}, messageId={}", destination, message.id());
     }
 
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    public void handleMessage(MessageCreatedEvent event) {
-        MessageDto message = event.getData();
-        String destination = "/sub/channels." + message.channelId() + ".messages";
-
-        messagingTemplate.convertAndSend(destination, message);
-        log.debug("WebSocket 메시지 전송: destination={}, messageId={}", destination, message.id());
-
-    }
 }
