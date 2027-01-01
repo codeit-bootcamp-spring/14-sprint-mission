@@ -1,23 +1,23 @@
 package com.sprint.mission.discodeit.config;
 
-import jakarta.servlet.DispatcherType;
-import tools.jackson.databind.ObjectMapper;
 import com.sprint.mission.discodeit.entity.Role;
+import com.sprint.mission.discodeit.redis.RedisLockProvider;
 import com.sprint.mission.discodeit.security.Http403ForbiddenAccessDeniedHandler;
 import com.sprint.mission.discodeit.security.LoginFailureHandler;
 import com.sprint.mission.discodeit.security.SpaCsrfTokenRequestHandler;
-import com.sprint.mission.discodeit.security.jwt.InMemoryJwtRegistry;
 import com.sprint.mission.discodeit.security.jwt.JwtAuthenticationFilter;
 import com.sprint.mission.discodeit.security.jwt.JwtLoginSuccessHandler;
 import com.sprint.mission.discodeit.security.jwt.JwtLogoutHandler;
 import com.sprint.mission.discodeit.security.jwt.JwtRegistry;
 import com.sprint.mission.discodeit.security.jwt.JwtTokenProvider;
-import java.util.List;
-import java.util.stream.IntStream;
+import com.sprint.mission.discodeit.security.jwt.RedisJwtRegistry;
+import jakarta.servlet.DispatcherType;
+import org.springframework.beans.factory.annotation.Value;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.expression.method.DefaultMethodSecurityExpressionHandler;
@@ -37,6 +37,11 @@ import org.springframework.security.web.authentication.logout.HttpStatusReturnin
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.NegatedRequestMatcher;
+import tools.jackson.databind.ObjectMapper;
+
+import java.time.Duration;
+import java.util.List;
+import java.util.stream.IntStream;
 
 @Slf4j
 @Configuration
@@ -134,7 +139,13 @@ public class SecurityConfig {
   }
 
   @Bean
-  public JwtRegistry jwtRegistry(JwtTokenProvider jwtTokenProvider) {
-    return new InMemoryJwtRegistry(1, jwtTokenProvider);
+  public JwtRegistry jwtRegistry(JwtTokenProvider jwtTokenProvider, RedisTemplate<String, Object> redisTemplate,
+                                 RedisLockProvider redisLockProvider,
+                                 @Value("${discodeit.jwt.access-token.expiration-ms}") long accessTokenExpirationMs,
+                                 @Value("${discodeit.jwt.refresh-token.expiration-ms}") long refreshTokenExpirationMs) {
+    return new RedisJwtRegistry(1,
+            Duration.ofMillis(accessTokenExpirationMs),
+            Duration.ofMillis(refreshTokenExpirationMs),
+            jwtTokenProvider, redisTemplate, redisLockProvider);
   }
 }
